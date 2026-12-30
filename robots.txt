@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+
+# ملفات مش محتاجة تتفهرس
+Disallow: /worker.js
+Disallow: /README.md
+
+Sitemap: https://idkhamo28-arch.github.io/sitemap.xml
