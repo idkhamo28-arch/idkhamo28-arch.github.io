@@ -1,47 +1,21 @@
-# TEK1 KORA — Cloudflare Worker (بروكسي football-data.org)
+# TEK1 KORA
 
-الـ worker ده بياخد طلبات الموقع ويروح بيها لـ football-data.org بدل ما المتصفح يكلم الـ API مباشرة،
-فالتوكن يفضل مستخبي على السيرفر، والـ CORS يبقى مسموح من أصل الموقع بس.
+موقع **TEK1 KORA** — نتائج الكورة وترتيب البطولات والهدافين، صفحة HTML ثابتة واحدة بالعربي.
 
-**مفيش أي توكن في الكود ولا في المستودع.** التوكن بيتحط في Cloudflare كـ Secret.
+- الموقع: https://idkhamo28-arch.github.io/
+- `index.html`: الصفحة كلها في ملف واحد — التصميم والكود والبيانات جواه، من غير أي ملفات خارجية.
+- `icon-192.png`: أيقونة الموقع اللي بتظهر في التاب وفي نتايج البحث.
+- `robots.txt` و `sitemap.xml`: إعدادات محركات البحث.
+- `.nojekyll`: بيخلي GitHub Pages يقدّم الملفات زي ما هي من غير Jekyll.
 
-## خطوات التركيب
+## تشغيله محليًا
 
-1. ادخل Cloudflare Dashboard → **Workers & Pages** → **Create** → **Worker**.
-2. سمّيه مثلًا `tek1kora-proxy` → **Deploy**.
-3. من صفحة الـ worker: **Edit code** → امسح الكود الافتراضي → الصق محتوى `worker.js` → **Deploy**.
-4. **Settings** → **Variables and Secrets** → **Add**:
-   - Type: **Secret**
-   - Name: `FOOTBALL_TOKEN`
-   - Value: التوكن بتاعك من football-data.org
-   → **Save and deploy**.
-5. انسخ رابط الـ worker، شكله: `https://tek1kora-proxy.<your-subdomain>.workers.dev`.
+افتح `index.html` في أي متصفح. مفيش build ولا dependencies.
 
-## ربط الموقع بالـ worker
+## worker.js
 
-الموقع دلوقتي بينادي `https://api.football-data.org` مباشرة. عشان يعدي من الـ worker، في `index.html` غيّر أساس الرابط:
+ملف اختياري: Cloudflare Worker بيعمل بروكسي لـ football-data.org — التوكن بيتحط في Secret اسمه `FOOTBALL_TOKEN`، والـ CORS مسموح من أصل الموقع بس. الموقع مش متوصل بيه دلوقتي. تفاصيل التركيب مكتوبة في أول الملف.
 
-```js
-// قبل
-const url='https://api.football-data.org/v4/matches?dateFrom='+from+'&dateTo='+to;
+---
 
-// بعد
-const url='https://tek1kora-proxy.<your-subdomain>.workers.dev/v4/matches?dateFrom='+from+'&dateTo='+to;
-```
-
-والأسهل: حط الرابط في ثابت واحد فوق في الملف واستخدمه في كل الطلبات.
-
-## اختبار سريع
-
-- من صفحة الموقع في المتصفح: الطلبات المفروض ترجع JSON عادي.
-- لو فتحت رابط الـ worker مباشرة في تاب جديد هيرجع `{"error":"origin_not_allowed"}` — ده صح، لأن الـ CORS مسموح لأصل الموقع بس.
-
-## لو أصل الموقع اتغير
-
-`ALLOWED_ORIGIN` في أول `worker.js` هو `https://idkhamo28-arch.github.io`. لو الموقع اتنقل لدومين تاني، غيّره واعمل deploy تاني.
-
-## ملاحظات
-
-- البلان المجاني: 100,000 طلب في اليوم.
-- football-data.org المجاني: 10 طلبات في الدقيقة، والكاش 20 ثانية بيقلل الاستهلاك.
-- لو التوكن اتسرّب، اعمله rotate من football-data.org وحدّث الـ Secret.
+© TEK1 KORA
