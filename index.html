@@ -869,11 +869,19 @@ function egIso(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,
 function egDm(d){ return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear(); }
 function egCache(){ try{ const c=JSON.parse(localStorage.getItem('tek1_eg_cache')||'null'); if(c&&(Date.now()-c.t)<EG_TTL) return c.v; }catch(e){} return null; }
 function egCacheSet(v){ try{ localStorage.setItem('tek1_eg_cache',JSON.stringify({t:Date.now(),v:v})); }catch(e){} }
-const EG_CID={552:'egypt',553:'egcup',5595:'egsuper',7808:'eglcup'};
+const EG_CID={552:'egypt',553:'egcup',5595:'egsuper',7808:'eglcup',7:'epl',11:'laliga',17:'seriea',25:'bundesliga',35:'ligue1',572:'ucl'};
+const EU_IDS='7,11,17,25,35,572';
+const EU_NAMES={ucl:'دوري أبطال أوروبا'};
 function egApi(){
   const now=new Date();
   const a=new Date(now.getTime()-3*86400000), b=new Date(now.getTime()+21*86400000);
   const u='https://webws.365scores.com/web/games/?appTypeId=5&langId=1&competitions=552,553,5595,7808&startDate='+egDm(a)+'&endDate='+egDm(b);
+  return fetch(u,{cache:'no-store'}).then(r=>r.json()).catch(()=>null);
+}
+function euApi(){
+  const now=new Date();
+  const a=new Date(now.getTime()-1*86400000), b=new Date(now.getTime()+2*86400000);
+  const u='https://webws.365scores.com/web/games/?appTypeId=5&langId=1&competitions='+EU_IDS+'&startDate='+egDm(a)+'&endDate='+egDm(b);
   return fetch(u,{cache:'no-store'}).then(r=>r.json()).catch(()=>null);
 }
 function egDay(iso){
@@ -887,6 +895,7 @@ function afMap(j){
   for(const g of gs){
     const h=(g.homeCompetitor||{}), a=(g.awayCompetitor||{});
     if(!g.startTime||!h.name||!a.name) continue;
+    if(h.countryId===6||a.countryId===6) continue;
     const cid=EG_CID[g.competitionId]; if(!cid) continue;
     const hs=(typeof h.score==='number'&&h.score>=0)?h.score:null;
     const as=(typeof a.score==='number'&&a.score>=0)?a.score:null;
@@ -908,9 +917,10 @@ function afLoad(force){
     if(c && c.length){ AF.rows=c; AF.loaded=true; AF.err=''; AF.lastOk=AF.lastOk||now; return; }
   }
   AF.loading=true; AF.lastReq=now;
-  egApi().then(function(j){
-    if(!j) throw new Error('no-json');
-    const rows=afMap(j);
+  Promise.all([egApi(),euApi()]).then(function(js){
+    const j=js[0], je=js[1];
+    if(!j && !je) throw new Error('no-json');
+    const rows=afMap(j).concat(afMap(je));
     const sig=JSON.stringify(rows);
     AF.rows=rows; AF.loaded=true; AF.err=rows.length?'':'empty';
     AF.lastOk=Date.now(); AF.fail=0; AF.errAt=0;
@@ -949,9 +959,10 @@ function egAgo(){
   return 'قبل '+m+' دقيقة';
 }
 function egPaintFresh(){
-  const el=document.getElementById('egfresh'); if(!el) return;
   const a=egAgo();
-  el.textContent=a?('آخر تحديث '+a):'';
+  const t=a?('آخر تحديث '+a):'';
+  const els=document.querySelectorAll('#egfresh,[data-egfresh]');
+  for(const el of els){ el.textContent=t; if(el.hasAttribute('data-egfresh')) el.style.display=t?'':'none'; }
   const fl=document.getElementById('egfail');
   if(fl) fl.style.display=(AF.fail&&AF.rows&&AF.rows.length)?'':'none';
 }
@@ -1101,7 +1112,8 @@ function renderEgHeadline(){
   const box=document.getElementById('egslot'); if(!box) return;
   const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   const today=iso(new Date());
-  const rows=(AF.rows||[]).filter(r=>r&&r.cid);
+  const EG_ONLY=['egypt','egcup','egsuper','eglcup'];
+  const rows=(AF.rows||[]).filter(r=>r&&r.cid&&EG_ONLY.indexOf(r.cid)>=0);
   if(!rows.length){
     box.innerHTML='<div class="sectitle">الكورة المصرية</div><div class="upnone">'+(AF.err==='fail'?'مش قادر أجيب ماتشات مصر دلوقتي — المصدر ما ردّش. هحاول تاني.':'بجيب ماتشات مصر…')+'</div>';
     egStart();
@@ -1240,6 +1252,7 @@ function renderUpcoming(){
   else afNote='<div class="upnone" style="opacity:.8">المصري (الدوري وكأس مصر والسوبر وكأس الرابطة) من 365scores · بدون مفتاح · بيتحدّث لوحده كل دقيقة وقت الماتشات</div>';
   if(noTimeCount) afNote='<div class="upnone" style="opacity:.8">'+fmt(noTimeCount)+' ماتش من دول المصدر لسه ما نزّلش وقته، فمكتوب «مش منشور» بدل ما نحط وقت مش حقيقي.</div>'+afNote;
   box.innerHTML='<div class="sectitle">المباريات الجاية</div>'
+    +'<div data-egfresh style="display:none;margin:-2px 2px 8px;font-size:11px;opacity:.7"></div>'
     +'<div class="dstrip"><button class="arw" data-upshift="-7">›</button><div class="days">'+chips+'</div><button class="arw" data-upshift="7">‹</button></div>'
     +body+afNote;
   box.querySelectorAll('[data-upday]').forEach(b=>b.onclick=()=>{__UP.day=b.getAttribute('data-upday'); __UP.auto=false; renderUpcoming();});
@@ -1276,7 +1289,7 @@ function ykRowsForDay(day){
   for(const r of (idx[day]||[])) out.push({kind:'m', c:r.c, s:r.s, m:r.m, i:r.i});
   for(const r of (AF.rows||[])){
     const d=r.day||(r.ts||'').slice(0,10); if(d!==day) continue;
-    out.push({kind:'af', af:r, c:(comps.find(x=>x.id===r.cid)||{id:r.cid, ar:(EG_NAMES[r.cid]||r.cid), en:''})});
+    out.push({kind:'af', af:r, c:(comps.find(x=>x.id===r.cid)||{id:r.cid, ar:(EG_NAMES[r.cid]||EU_NAMES[r.cid]||r.cid), en:''})});
   }
   for(const r of (W26.rows||[])){
     const d=(r.ts||'').slice(0,10); if(d!==day) continue;
@@ -1379,13 +1392,14 @@ function ykHomeHTML(){
   }
 
   const egCount=all.filter(r=>egFirst.indexOf(r.c.id)>=0).length;
+  const euCount=all.filter(r=>['epl','laliga','seriea','bundesliga','ligue1','ucl'].indexOf(r.c.id)>=0).length;
   let h='<div class="yk-top">';
   h+='<div class="yk-filters"><select class="yk-select" id="ykCompSel">'+compOpts+'</select>'
     +'<div class="yk-pills"><button class="yk-pill'+(YK.live?'':' on')+'" data-yklive="0">جميع المباريات</button>'
     +'<button class="yk-pill'+(YK.live?' on':'')+'" data-yklive="1">LIVE</button></div></div>';
   h+=strip;
   h+='<div class="yk-note"><span>'+fmt(meta.matches)+' ماتش</span><span>'+comps.length+' بطولة</span><span>'+fmt(meta.goals)+' هدف مسجّل باسم هدافه</span>'
-    +(egCount?'<span class="yk-livetag">المصري بيتحدّث لحظيًا</span>':'')
+    +((egCount||euCount)?'<span class="yk-livetag">'+((egCount&&euCount)?'المصري والأوروبي بيتحدّث لحظيًا':(egCount?'المصري بيتحدّث لحظيًا':'الأوروبي بيتحدّث لحظيًا'))+'</span>':'')
     +'<span id="egfresh"></span></div>';
   h+='</div>';
   h+=favsHTML();
