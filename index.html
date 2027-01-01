@@ -127,6 +127,7 @@ table.mx td.diag{background:rgba(255,255,255,.04)}
 .m .date b{display:block;color:var(--mut);font-size:12px;font-weight:800}
 .m .home{text-align:right;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .m .away{text-align:left;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m .sc .nt{font-size:9.5px;font-weight:600;opacity:.6;letter-spacing:0}
 .m .sc{font-size:14px;font-weight:900;direction:ltr;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:9px;padding:3px 9px;min-width:54px;text-align:center;color:#fff;letter-spacing:.5px}
 .m .mk{display:flex;flex-direction:column;gap:3px;align-items:center}
 .m .mk i{width:6px;height:6px;border-radius:99px;display:block;background:rgba(56,211,159,.75)}
@@ -416,7 +417,7 @@ details.lu[open] summary .hint{display:none}
 <div id="app">
   <header>
     <div class="brandrow">
-      <div class="logo">TEK1 KORA<small>FOOTBALL RESULTS</small><em class="byline">SW.ENG Mohamed Mohsen Mohamed</em></div>
+      <div class="logo">TEK1 KORA<small>FOOTBALL RESULTS</small><em class="byline">SW.ENG Mohamed Mohsen</em></div>
       <div class="spacer"></div><button class="iconbtn" id="langBtn" title="Interface language" style="width:auto;padding:0 10px;font-size:11.5px;font-weight:700">EN</button>
       <button class="iconbtn" id="setBtn" title="الإعدادات" aria-label="الإعدادات">⚙</button><button class="iconbtn" id="aboutBtn" title="عن البيانات">ⓘ</button>
     </div>
@@ -557,13 +558,19 @@ function afLoad(force){
     AF.rows=rows; AF.loaded=true; AF.err=rows.length?'':'empty';
     AF.lastOk=Date.now(); AF.fail=0; AF.errAt=0;
     egCacheSet(rows);
-    if(sig!==AF.sig){ AF.sig=sig; renderUpcoming(); }
+    if(sig!==AF.sig){ AF.sig=sig; refreshView(); }
     egPaintFresh();
   }).catch(function(){
     AF.loaded=true; AF.fail=(AF.fail||0)+1; AF.errAt=Date.now();
     if(!(AF.rows&&AF.rows.length)) AF.err='fail';
-    renderUpcoming(); egPaintFresh();
+    refreshView(); egPaintFresh();
   }).then(function(){ AF.loading=false; });
+}
+function refreshView(){
+  try{
+    if(state && state.view==='comp' && state.comp) renderComp();
+    else if(document.getElementById('upslot')) renderUpcoming();
+  }catch(e){}
 }
 function egLiveRows(){ return (AF.rows||[]).filter(function(r){ return r && r.sg===3; }); }
 function egNearKick(){
@@ -614,7 +621,8 @@ function egLbl(f){
 }
 function egMid(f,ko){
   if(typeof f.gh==='number'&&typeof f.ga==='number') return '<b dir="ltr">'+esc(f.gh+' - '+f.ga)+'</b>';
-  return '<b>'+(ko?esc(ko):'—')+'</b>';
+  if(ko) return '<b>'+esc(ko)+'</b>';
+  return '<b>'+(isFutureDay((f.ts||'').slice(0,10))?noTimeHTML():'—')+'</b>';
 }
 function nfk(s){ return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(fc|cf|sc|club|de|the|ac|ssc|as)\b/g,' ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim(); }
 const EG_ALIAS={'national bank of egypt':'National Bank','national bank':'National Bank','al ahly':'Al Ahly','zamalek':'Zamalek','pyramids':'Pyramids','enppi':'ENPPI','ceramica cleopatra':'Ceramica Cleopatra','el gounah':'El Gouna','ghazl el mehalla':'Ghazl El Mahalla','al mokawloon al arab':'Al Mokawloon','modern sport':'Modern Sport','smouha':'Smouha','wadi degla':'Wadi Degla','petrojet':'Petrojet','ismaily':'Ismaily','al masry':'Al Masry','talaea el gaish':"Tala'ea El Gaish",'el sharkia enppi':'El Sharkia Enppi','zed':'ZED'};
@@ -624,7 +632,7 @@ function egTid(name){ const n=nfk(name); if(!n) return null;
   for(let i=0;i<teams.length;i++){ const t=teams[i]; if(nfk(t[0])===n||nfk(t[1])===n) return i; }
   return null; }
 /* ---------- kickoff times + Saudi fixtures from worldcup26.ir (no key) ---------- */
-const W26={loaded:false, loading:false, err:'', ko:{}, rows:[]};
+const W26={loaded:false, loading:false, err:'', ko:{}, rows:[], byDay:{}};
 const W26_TTL=12*3600*1000;
 const W26_SLUGS=[['esp.1','laliga'],['ita.1','seriea'],['ger.1','bundesliga'],['fra.1','ligue1'],['por.1','primeira'],['ksa.1','saudi']];
 function w26Cache(){ try{ const c=JSON.parse(localStorage.getItem('tek1_w26_cache')||'null'); if(c&&(Date.now()-c.t)<W26_TTL) return c.v; }catch(e){} return null; }
@@ -632,16 +640,18 @@ function w26CacheSet(v){ try{ localStorage.setItem('tek1_w26_cache',JSON.stringi
 function w26Ymd(d){ return ''+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0'); }
 function w26Load(){
   const c=w26Cache();
-  if(c){ W26.ko=c.ko||{}; W26.rows=c.rows||[]; W26.loaded=true; return; }
+  if(c){ W26.ko=c.ko||{}; W26.rows=c.rows||[]; W26.byDay=c.byDay||{}; W26.loaded=true; return; }
   if(W26.loading) return;
   W26.loading=true;
   const now=new Date(), from=w26Ymd(new Date(now.getTime()-86400000)), to=w26Ymd(new Date(now.getTime()+30*86400000));
+  /* المصدر بيحط وقت مبدئي (نفس الوقت لكل ماتشات الجولة) لما يبعد أكتر من أسبوع، فبناخد وقته في الأسبوع بس */
+  const koHorizon=w26Ymd(new Date(now.getTime()+7*86400000));
   const jobs=W26_SLUGS.map(function(s){
     const u='https://worldcup26.ir/get/soccer/'+s[0]+'/fixtures?from='+from+'&to='+to+'&status=all&limit=500';
     return fetch(u).then(r=>r.json()).then(j=>({slug:s[0],cid:s[1],events:(j&&j.events)||[]})).catch(()=>null);
   });
   Promise.all(jobs).then(function(list){
-    const ko={}, rows=[];
+    const ko={}, rows=[], byDay={};
     for(const r of list.filter(Boolean)){
       for(const e of r.events){
         const comp=(e.competitions||[{}])[0];
@@ -653,7 +663,7 @@ function w26Load(){
         const iso=e.date||comp.date||'';
         if(!hn||!an||!iso) continue;
         const d=(iso.slice(0,10)||'');
-        ko[d+'|'+nfk(hn)+'|'+nfk(an)]=iso;
+        if(d<=koHorizon){ ko[d+'|'+nfk(hn)+'|'+nfk(an)]=iso; (byDay[d]=byDay[d]||[]).push({h:nfk(hn),a:nfk(an),iso:iso}); }
         if(true){
           const st=((comp.status||{}).type||{}).name||'';
           const played=(st==='STATUS_FULL_TIME'||st==='STATUS_FINAL');
@@ -661,20 +671,73 @@ function w26Load(){
         }
       }
     }
-    W26.ko=ko; W26.rows=rows; W26.loaded=true; W26.err='';
-    w26CacheSet({ko:ko,rows:rows});
-    renderUpcoming();
+    W26.ko=ko; W26.rows=rows; W26.byDay=byDay; W26.loaded=true; W26.err='';
+    w26CacheSet({ko:ko,rows:rows,byDay:byDay});
+    refreshView();
   }).catch(function(){ W26.loaded=true; W26.err='fail'; }).then(function(){ W26.loading=false; });
 }
-function afKoFor(m){
+/* ---------- أوقات انطلاق من 365scores للدوريات الكبيرة (أسبوعين لقدام، أوقات حقيقية) ---------- */
+const K365={loaded:false, loading:false, ko:{}, byDay:{}};
+const K365_TTL=12*3600*1000;
+const K365_COMPS='7,11,17,25,35,73,649';
+function k365Cache(){ try{ const c=JSON.parse(localStorage.getItem('tek1_k365_cache')||'null'); if(c&&(Date.now()-c.t)<K365_TTL) return c.v; }catch(e){} return null; }
+function k365CacheSet(v){ try{ localStorage.setItem('tek1_k365_cache',JSON.stringify({t:Date.now(),v:v})); }catch(e){} }
+function k365Load(){
+  const c=k365Cache();
+  if(c){ K365.ko=c.ko||{}; K365.byDay=c.byDay||{}; K365.loaded=true; return; }
+  if(K365.loading) return;
+  K365.loading=true;
+  const now=new Date();
+  const a=egDm(new Date(now.getTime()-86400000)), b=egDm(new Date(now.getTime()+16*86400000));
+  const u='https://webws.365scores.com/web/games/fixtures/?appTypeId=5&langId=1&competitions='+K365_COMPS+'&startDate='+a+'&endDate='+b;
+  fetch(u,{cache:'no-store'}).then(r=>r.json()).then(function(j){
+    const ko={}, byDay={};
+    for(const g of ((j&&j.games)||[])){
+      const h=(g.homeCompetitor||{}), aw=(g.awayCompetitor||{});
+      if(!g.startTime||!h.name||!aw.name) continue;
+      const d=egDay(g.startTime);
+      ko[d+'|'+nfk(h.name)+'|'+nfk(aw.name)]=g.startTime;
+      (byDay[d]=byDay[d]||[]).push({h:nfk(h.name),a:nfk(aw.name),iso:g.startTime});
+    }
+    K365.ko=ko; K365.byDay=byDay; K365.loaded=true; k365CacheSet({ko:ko,byDay:byDay});
+    if(Object.keys(ko).length) refreshView();
+  }).catch(function(){ K365.loaded=true; }).then(function(){ K365.loading=false; });
+}
+function ko365For(m){ return koStr(bestKo((m&&m[0])||'', nfk(((teams[m[2]]||[])[0])||''), nfk(((teams[m[3]]||[])[0])||''), K365.byDay)); }
+function nameSim(x,y){
+  if(!x||!y) return 0;
+  if(x===y) return 1;
+  const a=x.split(' ').filter(Boolean), b=y.split(' ').filter(Boolean);
+  let inter=0; const used={};
+  for(const t of a){ const i=b.indexOf(t); if(i>=0&&!used[i]){ used[i]=1; inter++; } }
+  const j=inter/(a.length+b.length-inter);
+  if(x.indexOf(y)>=0||y.indexOf(x)>=0) return Math.max(j,0.85);
+  return j;
+}
+function bestKo(day,A,B,pool){
+  let best='', bestScore=0;
+  const list=(pool&&pool[day])||[];
+  for(const g of list){
+    const sh=nameSim(A,g.h), sa=nameSim(B,g.a);
+    if(sh<0.5||sa<0.5) continue;
+    const sc=sh+sa;
+    if(sc>bestScore){ bestScore=sc; best=g.iso; }
+  }
+  return bestScore>=1.6?best:'';
+}
+function resolveKo(m){
   if(!m) return '';
   const t=teams[m[2]]||[], t2=teams[m[3]]||[];
-  const key=(m[0]||'')+'|'+nfk(t[0]||t[1])+'|'+nfk(t2[0]||t2[1]);
-  const iso=(W26.ko&&W26.ko[key])||'';
-  if(!iso) return '';
-  const ts=Date.parse(iso); if(isNaN(ts)) return '';
-  try{ return new Date(ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',hour12:false}); }catch(e){ return ''; }
+  const A=nfk(t[0]||t[1]), B=nfk(t2[0]||t2[1]);
+  const day=m[0]||'';
+  return bestKo(day,A,B,W26.byDay) || bestKo(day,A,B,K365.byDay);
 }
+function koStr(iso){
+  const ts=Date.parse(iso||''); if(isNaN(ts)) return '';
+  try{ return new Date(ts).toLocaleTimeString('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit',hour12:false}); }catch(e){ return ''; }
+}
+function afKoFor(m){ return koStr(resolveKo(m)); }
+function koAnyFor(m){ return koStr(resolveKo(m)); }
 function afBadge(n){ const s=String(n||'').trim(); return '<span class="bdg">'+esc(s.charAt(0).toUpperCase())+'</span>'; }
 function renderEgHeadline(){
   const box=document.getElementById('egslot'); if(!box) return;
@@ -756,6 +819,7 @@ function renderUpcoming(){
   const list=(idx[__UP.day]||[]).filter(r=>!(W26.loaded && W26_COVER.indexOf(r.c.id)>=0)).slice().sort((a,b)=>String(koTime(a.m)||'99:99').localeCompare(String(koTime(b.m)||'99:99')));
   if(!AF.loaded) afLoad();
   if(!W26.loaded) w26Load();
+  if(!K365.loaded) k365Load();
   if(AF.loaded && AF.rows && AF.rows.length){
     for(const r of AF.rows){
       const d=r.day||(r.ts||'').slice(0,10);
@@ -794,21 +858,29 @@ function renderUpcoming(){
               +'<div class="ut r">'+afBadge(f.a)+(aid!=null?nameHTML(aid):'<span>'+esc(f.a)+'</span>')+'</div></div>';
           continue;
         }
-        const m=r.m, st=upStatus(m,c), ko=koTime(m)?localKO(m[0],koTime(m),TZ[c.id]):(afKoFor(m)||'');
+        const m=r.m, st=upStatus(m,c), ko=koTime(m)?localKO(m[0],koTime(m),TZ[c.id]):(koAnyFor(m)||'');
         body+='<div class="urow"><div class="ut">'+upBadge(m[2])+'<span>'+nameHTML(m[2])+'</span></div>'
-            +'<div class="um"><b>'+(ko?esc(ko):'—')+'</b><span class="'+st.cls+'">'+st.t+'</span></div>'
+            +'<div class="um"><b>'+(ko?esc(ko):(isFutureDay(m[0])?noTimeHTML():'—'))+'</b><span class="'+st.cls+'">'+st.t+'</span></div>'
             +'<div class="ut r">'+upBadge(m[3])+'<span>'+nameHTML(m[3])+'</span></div></div>'
             +'<div class="ubtn"><button data-upm="'+esc(c.id)+'" data-ups="'+esc(r.s.id)+'" data-upi="'+r.i+'">التفاصيل</button></div>';
       }
       body+='</div>';
     }
   }
+  const noTimeCount=list.filter(function(r){
+    if(r.af) return false;
+    const m=r.m; if(!m) return false;
+    if(typeof m[4]==='number'&&typeof m[5]==='number') return false;
+    if(koTime(m)||koAnyFor(m)) return false;
+    return isFutureDay(m[0]);
+  }).length;
   let afNote='';
   if(AF.fail && AF.rows && AF.rows.length) afNote='<div class="upnone" style="opacity:.85">آخر محاولة تحديث للمصري فشلت — اللي فوق آخر نسخة صحيحة ومش هتمسح. بحاول تاني، وبحد أقصى طلب واحد كل ٣٠ ثانية.</div>';
   else if(AF.err==='fail') afNote='<div class="upnone">مش قادر أجيب ماتشات مصر دلوقتي — مصدرها (365scores) ما ردّش. الباقي شغال عادي، وهحاول تاني بعد شوية.</div>';
   else if(AF.err==='empty') afNote='<div class="upnone">المصدر رجّع صفر ماتشات مصرية في الفترة دي.</div>';
   else if(!AF.loaded) afNote='<div class="upnone">بجيب ماتشات مصر من 365scores…</div>';
   else afNote='<div class="upnone" style="opacity:.8">المصري (الدوري وكأس مصر والسوبر وكأس الرابطة) من 365scores · بدون مفتاح · بيتحدّث لوحده كل دقيقة وقت الماتشات</div>';
+  if(noTimeCount) afNote='<div class="upnone" style="opacity:.8">'+fmt(noTimeCount)+' ماتش من دول المصدر لسه ما نزّلش وقته، فمكتوب «مش منشور» بدل ما نحط وقت مش حقيقي.</div>'+afNote;
   box.innerHTML='<div class="sectitle">المباريات الجاية</div>'
     +'<div class="dstrip"><button class="arw" data-upshift="-7">›</button><div class="days">'+chips+'</div><button class="arw" data-upshift="7">‹</button></div>'
     +body+afNote;
@@ -1195,10 +1267,20 @@ function renderComp(){
       for(const x of byStage[st]) html+=matchRow(x.m,c,s,x.i);
     }
   }
+  if(!s.nd){
+    const noTime=s.matches.filter(function(m){ return m[0]&&m[0]>=_td&&!(typeof m[4]==='number'&&typeof m[5]==='number')&&!koTime(m)&&!koAnyFor(m); }).length;
+    if(noTime) html+='<div class="stale">'+fmt(noTime)+' ماتش جاي المصدر لسه ما نزّلش وقته — مكتوب جانبهم «مش منشور» بدل وقت مش حقيقي.</div>';
+  }
   document.getElementById('main').innerHTML=html;
   const sel=document.querySelector('.season.on');
   if(sel) sel.scrollIntoView({block:'nearest',inline:'center'});
 }
+function isFutureDay(ds){
+  if(!ds) return false;
+  const d=new Date(), t=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  return ds>=t;
+}
+function noTimeHTML(){ return '<span class="nt" title="المصدر لسه ما نزّلش وقت الماتش">مش منشور</span>'; }
 function matchRow(m,c,s,i){
   const d=m[0]?dstr(m[0]):{day:'',mon:(s&&s.label)||''};
   const f1=m[4],f2=m[5];
@@ -1210,7 +1292,7 @@ function matchRow(m,c,s,i){
   return `<div class="m" data-mi="${c.id}|${s.id}|${i===undefined?0:i}">
     <div class="date"><b>${d.day}</b>${d.mon}</div>
     <div class="home ${w1}">${nameHTML(m[2])}</div>
-    <div class="sc">${played?((document.documentElement.dir==='rtl')?`${f2} - ${f1}`:`${f1} - ${f2}`):(koTime(m)?esc(localKO(m[0],koTime(m),TZ[c])):(afKoFor(m)?esc(afKoFor(m)):'— —'))}</div>
+    <div class="sc">${played?((document.documentElement.dir==='rtl')?`${f2} - ${f1}`:`${f1} - ${f2}`):(koTime(m)?esc(localKO(m[0],koTime(m),TZ[c])):(koAnyFor(m)?esc(koAnyFor(m)):(isFutureDay(m[0])?noTimeHTML():'— —')))}</div>
     <div class="away ${w2}">${nameHTML(m[3])}</div>
     <div class="mk">${marks.join('')}</div>
   </div>`;
@@ -2399,7 +2481,7 @@ function cardDraw(card){
     y+=136;
   }
   g.textAlign='center'; g.fillStyle='rgba(190,202,220,.55)'; g.font='400 24px system-ui, sans-serif';
-  g.fillText('SW.ENG Mohamed Mohsen Mohamed', W/2, H-84);
+  g.fillText('SW.ENG Mohamed Mohsen', W/2, H-84);
   return cv;
 }
 function cardFor(key){
@@ -2790,7 +2872,7 @@ window.addEventListener('hashchange',()=>{ if(!applyHash()){ state.comp=null; st
 setTimeout(()=>{ if(!applyHash() && state.view==='home'){} },0);
 function renderFooter(){
 document.getElementById('foot').innerHTML='<div class="credit">إنشاء بواسطة Software Engineer Mohammed Mohsen Mohammed Abdo Mohammed</div>'+
-'<span class="flink" id="thanksLink">إهداء</span> · TEK1 KORA · '+fmt(meta.matches)+' ماتش · '+meta.comps+' بطولة · يشتغل من غير نت<br><span class="byline fby">SW.ENG Mohamed Mohsen Mohamed</span>';
+'<span class="flink" id="thanksLink">إهداء</span> · TEK1 KORA · '+fmt(meta.matches)+' ماتش · '+meta.comps+' بطولة · يشتغل من غير نت<br><span class="byline fby">SW.ENG Mohamed Mohsen</span>';
 document.getElementById('thanksLink').onclick=openThanks;
 }
 function wireThanks(){
