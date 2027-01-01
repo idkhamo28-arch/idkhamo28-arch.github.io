@@ -869,9 +869,9 @@ function egIso(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,
 function egDm(d){ return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear(); }
 function egCache(){ try{ const c=JSON.parse(localStorage.getItem('tek1_eg_cache')||'null'); if(c&&(Date.now()-c.t)<EG_TTL) return c.v; }catch(e){} return null; }
 function egCacheSet(v){ try{ localStorage.setItem('tek1_eg_cache',JSON.stringify({t:Date.now(),v:v})); }catch(e){} }
-const EG_CID={552:'egypt',553:'egcup',5595:'egsuper',7808:'eglcup',7:'epl',11:'laliga',17:'seriea',25:'bundesliga',35:'ligue1',572:'ucl'};
-const EU_IDS='7,11,17,25,35,572';
-const EU_NAMES={ucl:'دوري أبطال أوروبا'};
+const EG_CID={552:'egypt',553:'egcup',5595:'egsuper',7808:'eglcup',7:'epl',11:'laliga',17:'seriea',25:'bundesliga',35:'ligue1',572:'ucl',649:'saudi',78:'tur',89:'rus',104:'mls',113:'bra',72:'arg',141:'mex',549:'uae',408:'qat',557:'mar'};
+const EU_IDS='7,11,17,25,35,572,649,78,89,104,113,72,141,549,408,557';
+const EU_NAMES={ucl:'دوري أبطال أوروبا',tur:'الدوري التركي',rus:'الدوري الروسي',mls:'الدوري الأمريكي (MLS)',bra:'الدوري البرازيلي',arg:'الدوري الأرجنتيني',mex:'الدوري المكسيكي',uae:'الدوري الإماراتي',qat:'دوري نجوم قطر',mar:'الدوري المغربي'};
 function egApi(){
   const now=new Date();
   const a=new Date(now.getTime()-3*86400000), b=new Date(now.getTime()+21*86400000);
@@ -1399,7 +1399,7 @@ function ykHomeHTML(){
     +'<button class="yk-pill'+(YK.live?' on':'')+'" data-yklive="1">LIVE</button></div></div>';
   h+=strip;
   h+='<div class="yk-note"><span>'+fmt(meta.matches)+' ماتش</span><span>'+comps.length+' بطولة</span><span>'+fmt(meta.goals)+' هدف مسجّل باسم هدافه</span>'
-    +((egCount||euCount)?'<span class="yk-livetag">'+((egCount&&euCount)?'المصري والأوروبي بيتحدّث لحظيًا':(egCount?'المصري بيتحدّث لحظيًا':'الأوروبي بيتحدّث لحظيًا'))+'</span>':'')
+    +((egCount||euCount)?'<span class="yk-livetag">'+((egCount&&euCount)?'المصري والعالمي بيتحدّث لحظيًا':(egCount?'المصري بيتحدّث لحظيًا':'بيتحدّث لحظيًا'))+'</span>':'')
     +'<span id="egfresh"></span></div>';
   h+='</div>';
   h+=favsHTML();
