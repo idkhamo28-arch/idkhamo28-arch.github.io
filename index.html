@@ -726,7 +726,7 @@ html[data-theme="dark"] .yk-card-page,html[data-theme="dark"] .yk-tab,html[data-
 html[data-theme="dark"] .fv-block,html[data-theme="dark"] .cmp,html[data-theme="dark"] .wr-wrap,
 html[data-theme="dark"] .nw-item,html[data-theme="dark"] .nw-btn,html[data-theme="dark"] .lv-hero,
 html[data-theme="dark"] .pred,html[data-theme="dark"] .mediacell,html[data-theme="dark"] .upnone,
-html[data-theme="dark"] .wccd-u,html[data-theme="dark"] .yk-pickrow,html[data-theme="dark"] .yk-pick,
+html[data-theme="dark"] .wccd-u,html[data-theme="dark"] .yk-pickrow,html[data-theme="dark"] .yk-pick,html[data-theme="dark"] .yk-crow,
 html[data-theme="dark"] .sheetin,html[data-theme="dark"] .panel,html[data-theme="dark"] .scoreblk .num,
 html[data-theme="dark"] .stwrap,html[data-theme="dark"] .stat,html[data-theme="dark"] .story{
   background:var(--card);border-color:var(--line);color:var(--txt);
@@ -801,6 +801,32 @@ html[data-theme="dark"] .pc-row{border-top-color:rgba(255,255,255,.07)}
 
 .lv-pbp-ar{display:block;color:var(--txt)}
 .lv-pbp-en{display:block;margin-top:2px;font-size:10.5px;opacity:.62;line-height:1.5}
+
+/* ===== dark mode: side menu + tiles (contrast fix) ===== */
+html[data-theme="dark"] .yk-menu,
+html[data-theme="dark"] .yk-menu .yk-mtile,
+html[data-theme="dark"] .yk-menu .yk-tab,
+html[data-theme="dark"] .yk-menu .yk-crow,
+html[data-theme="dark"] .yk-menu .yk-select,
+html[data-theme="dark"] .yk-menu .yk-search,
+html[data-theme="dark"] .yk-menu .yk-search input,
+html[data-theme="dark"] .yk-menu .yk-sub,
+html[data-theme="dark"] .yk-menu .yk-state,
+html[data-theme="dark"] .yk-menu .yk-empty,
+html[data-theme="dark"] .yk-menu .yk-tile,
+html[data-theme="dark"] .yk-menu .yk-pill,
+html[data-theme="dark"] .yk-menu .yk-circle{
+  background:var(--card)!important;border-color:var(--line)!important;color:var(--txt)!important;
+}
+html[data-theme="dark"] .yk-menu .yk-mtile:active,
+html[data-theme="dark"] .yk-menu .yk-crow:active,
+html[data-theme="dark"] .yk-menu button:active{background:var(--card2)!important}
+html[data-theme="dark"] .yk-menu-sep{background:var(--line)!important;border-color:var(--line)!important}
+html[data-theme="dark"] .yk-crow b,
+html[data-theme="dark"] .yk-menu .yk-mtile b{color:var(--txt)!important}
+html[data-theme="dark"] .yk-crow i{color:var(--mut)!important}
+html[data-theme="dark"] .yk-menu .yk-tab:not(.on){color:var(--mut)!important}
+html[data-theme="dark"] .yk-menu .yk-tab.on{background:var(--blue)!important;color:#fff!important;border-color:var(--blue)!important}
 </style>
 </head>
 <body>
@@ -4929,6 +4955,8 @@ wireThanks();
     closeMenu();
   });
   if(menu){ menu.addEventListener('click',function(e){
+    var cr=e.target.closest('[data-comp]');
+    if(cr){ closeMenu(); openComp(cr.getAttribute('data-comp')); window.scrollTo({top:0}); return; }
     var b=e.target.closest('[data-ykgo]'); if(!b) return;
     closeMenu();
     var v=b.getAttribute('data-ykgo');
