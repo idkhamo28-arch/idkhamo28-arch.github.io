@@ -827,6 +827,12 @@ html[data-theme="dark"] .yk-menu .yk-mtile b{color:var(--txt)!important}
 html[data-theme="dark"] .yk-crow i{color:var(--mut)!important}
 html[data-theme="dark"] .yk-menu .yk-tab:not(.on){color:var(--mut)!important}
 html[data-theme="dark"] .yk-menu .yk-tab.on{background:var(--blue)!important;color:#fff!important;border-color:var(--blue)!important}
+
+.fm-form{font-size:11.5px;color:var(--mut);margin:2px 0 6px}
+.fm-sub2{font-size:11px;color:var(--mut);margin:8px 0 4px;font-weight:700}
+.fm-p{font-size:12.5px;padding:3px 0;display:flex;gap:6px;align-items:baseline}
+.fm-p i{font-style:normal;min-width:18px;color:var(--mut);font-variant-numeric:tabular-nums}
+.fm-p.sub{opacity:.85}
 </style>
 </head>
 <body>
@@ -3469,6 +3475,12 @@ function lvEventsHTML(d){
   return rows;
 }
 function lvLineupsHTML(d){
+  let ours='';
+  try{ ours=lvLineupsOld(d)||''; }catch(e){}
+  if(ours.indexOf('lv-empty')>=0) ours='';
+  return ours+'<div id="fmBox"><div class="lv-note">بنجيب التشكيل من المصدر…</div></div>';
+}
+function lvLineupsOld(d){
   const ours=lvFindOurs(d);
   if(ours && ours.m[10] && ours.m[11]){
     const th=teams[ours.m[2]]||[], ta=teams[ours.m[3]]||[];
@@ -3566,6 +3578,7 @@ function lvRender(){
   h+='<div class="lv-note">كل حدث هنا جاي من المصدر زي ما هو. اللي مش موجود عند المصدر مش بنكتبه. التعليق النصي فوق بالعربي من الأحداث، وتعليق المصدر تحت بالإنجليزي زي ما هو — مش بنترجمه عشان ما نغيّرش كلامه.</div>';
   h+='</div>';
   document.getElementById('main').innerHTML=h;
+  try{ lvMsStart(d); lvFmStart(d); }catch(e){}
   const b=document.getElementById('backHome'); if(b) b.onclick=lvBack;
 }
 function lvBack(){ lvStop(); state.view='home'; renderHome(); window.scrollTo({top:0}); }
@@ -3601,6 +3614,123 @@ function lvPbpFetch(g){
   }).catch(function(){ LV.pbpFail++; });
 }
 
+
+/* ---------- match statistics (365scores) + lineups (FotMob) ---------- */
+const MS_KEY='tek1_ms_v1', FM_KEY='tek1_fm_v1';
+function msGet(gid){ try{ const o=JSON.parse(localStorage.getItem(MS_KEY)||'{}'); const e=o[gid]; if(e&&Date.now()-e.t<180000) return e.by; }catch(e){} return null; }
+function msPut(gid,by){ try{ const o=JSON.parse(localStorage.getItem(MS_KEY)||'{}'); o[gid]={t:Date.now(),by:by}; localStorage.setItem(MS_KEY,JSON.stringify(o)); }catch(e){} }
+function msFetch(gid,cb){
+  const c=msGet(gid); if(c){ cb(c); return; }
+  fetch('https://webws.365scores.com/web/game/stats/?appTypeId=5&langId=1&games='+encodeURIComponent(gid))
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      const by={};
+      (j.statistics||[]).forEach(function(s){ (by[s.id]=by[s.id]||{})[s.competitorId]=s.value; });
+      msPut(gid,by); cb(by);
+    }).catch(function(){ cb(null); });
+}
+const MS_ROWS=[[10,'الاستحواذ'],[19,'التمريرات المكتملة'],[21,'إجمالي التمريرات'],[12,'الأخطاء'],
+  [8,'الركنيات'],[3,'التسديدات'],[4,'على المرمى'],[5,'بره المرمى'],[6,'تسديدات مصدودة'],
+  [146,'من جوه المنطقة'],[147,'من بره المنطقة'],[9,'تسلل'],[23,'تصديات الحارس'],[1,'إنذار'],[2,'طرد']];
+function msBoxHTML(by,hid,aid,hn,an){
+  if(!by) return '<div class="lv-note">مش قادرين نجيب إحصائيات الماتش من المصدر دلوقتي. مش بنحط أرقام من عندنا.</div>';
+  let rows='', missing=[];
+  MS_ROWS.forEach(function(r){
+    const id=r[0], lbl=r[1];
+    const a=(by[id]||{})[hid], b=(by[id]||{})[aid];
+    const na=(a===undefined||a===null||a===''), nb=(b===undefined||b===null||b==='');
+    if(na&&nb){ missing.push(lbl); }
+    rows+='<div class="lv-st-row"><span>'+esc(na?'—':String(a))+'</span><em>'+esc(lbl)+'</em><span>'+esc(nb?'—':String(b))+'</span></div>';
+  });
+  return '<div class="lv-stats"><div class="lv-st-row lv-st-head"><b>'+esc(hn)+'</b><i></i><b>'+esc(an)+'</b></div>'+rows+'</div>'
+    +'<div class="lv-note">الأرقام من 365scores زي ما هي، ومفيش صفر بدل خانة ناقصة. '
+    +(missing.length?('المصدر لسه ما بعتش: '+missing.join('، ')+'.'):'وكل الخانات اللي فوق جاية من المصدر.')
+    +'</div>';
+}
+function fmGet(k){ try{ const o=JSON.parse(localStorage.getItem(FM_KEY)||'{}'); const e=o[k]; if(e&&Date.now()-e.t<3600000) return e.d; }catch(e){} return null; }
+function fmPut(k,d){ try{ const o=JSON.parse(localStorage.getItem(FM_KEY)||'{}'); o[k]={t:Date.now(),d:d}; localStorage.setItem(FM_KEY,JSON.stringify(o)); }catch(e){} }
+function fmNorm(x){ return String(x||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(); }
+function fmToks(x){ return fmNorm(x).split(' ').filter(function(w){ return w && ['fc','sc','club','cf','the','of','de','al','el','ac'].indexOf(w)<0; }); }
+function fmOverlap(a,b){
+  const A=fmToks(a), B=fmToks(b); let n=0;
+  A.forEach(function(w){
+    if(B.some(function(v){ return v===w || (w.length>3 && v.indexOf(w.slice(0,4))===0) || (v.length>3 && w.indexOf(v.slice(0,4))===0); })) n++;
+  });
+  return n;
+}
+function fmFind(home,away,startISO,cb){
+  const key='id:'+fmNorm(home)+'|'+fmNorm(away)+'|'+String(startISO||'').slice(0,10);
+  const c=fmGet(key); if(c){ cb(c==='none'?null:c); return; }
+  fetch('https://apigw.fotmob.com/searchapi/suggest?term='+encodeURIComponent(home))
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      let best=null, bestScore=0;
+      ((j.matchSuggest||[])[0]||{options:[]}).options.forEach(function(o){
+        const p=o.payload||{};
+        const oh=fmOverlap(home,p.homeName)+fmOverlap(home,p.awayName);
+        const oa=fmOverlap(away,p.homeName)+fmOverlap(away,p.awayName);
+        let dms=1e15; try{ dms=Math.abs(new Date(p.matchDate).getTime()-new Date(startISO).getTime()); }catch(e){}
+        const sc=oh+oa;
+        if(oh>0 && oa>0 && dms<36*3600*1000 && sc>bestScore){ bestScore=sc; best=p.id; }
+      });
+      if(best){ fmPut(key,best); cb(best); } else { fmPut(key,'none'); cb(null); }
+    }).catch(function(){ cb(null); });
+}
+function fmLineups(id,cb){
+  const c=fmGet('lu:'+id); if(c){ cb(c==='none'?null:c); return; }
+  fetch('https://www.fotmob.com/match/'+encodeURIComponent(id))
+    .then(function(r){ return r.text(); })
+    .then(function(t){
+      const m=t.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+      if(!m) return cb(null);
+      let d={}; try{ d=JSON.parse(m[1]).props.pageProps.content||{}; }catch(e){ return cb(null); }
+      const lu=d.lineup||{};
+      const slim=function(T){
+        if(!T||!T.starters||!T.starters.length) return null;
+        return {f:T.formation||'', name:T.name||'',
+          st:(T.starters||[]).map(function(p){ return {n:p.name||'', num:p.shirtNumber||''}; }),
+          sub:(T.subs||[]).map(function(p){ return {n:p.name||'', num:p.shirtNumber||''}; })};
+      };
+      const out={h:slim(lu.homeTeam), a:slim(lu.awayTeam)};
+      if(!out.h && !out.a) return cb(null);
+      fmPut('lu:'+id,out); cb(out);
+    }).catch(function(){ cb(null); });
+}
+function fmLineupHTML(x,hn,an){
+  if(!x) return '<div class="lv-empty">المصدر مش بيدّي تشكيل للماتش ده. مش بنخترع أسماء ولا ترتيب.</div>';
+  const side=function(T,nm){
+    if(!T) return '';
+    let h='<div class="col"><b>'+esc(nm||T.name)+'</b>';
+    if(T.f) h+='<div class="fm-form">الخطة: <span dir="ltr">'+esc(T.f)+'</span></div>';
+    h+='<div class="fm-sub2">الأساسي</div>';
+    h+=T.st.map(function(p){ return '<div class="fm-p">'+(p.num?'<i dir="ltr">'+esc(String(p.num))+'</i>':'')+esc(p.n)+'</div>'; }).join('');
+    if(T.sub&&T.sub.length){ h+='<div class="fm-sub2">البدلاء</div>'+T.sub.map(function(p){ return '<div class="fm-p sub">'+(p.num?'<i dir="ltr">'+esc(String(p.num))+'</i>':'')+esc(p.n)+'</div>'; }).join(''); }
+    return h+'</div>';
+  };
+  return '<div class="lv-xi">'+side(x.h,hn)+side(x.a,an)+'</div><div class="lv-note">التشكيل من FotMob. لو المصدر مش باعت تشكيل، الخانة بتقول كده بدل ما تتخترع.</div>';
+}
+
+function lvMsStart(d){
+  const gid=d&&d.id; if(!gid) return;
+  const hid=(d.homeCompetitor||{}).id, aid=(d.awayCompetitor||{}).id;
+  const hn=(d.homeCompetitor||{}).name||'', an=(d.awayCompetitor||{}).name||'';
+  msFetch(gid,function(by){
+    const box=document.getElementById('msBox'); if(!box) return;
+    box.innerHTML=msBoxHTML(by,hid,aid,hn,an);
+  });
+}
+function lvFmStart(d){
+  const hn=(d.homeCompetitor||{}).name||'', an=(d.awayCompetitor||{}).name||'';
+  const st=d.startTime||d.startDate||'';
+  const box0=document.getElementById('fmBox');
+  fmFind(hn,an,st,function(id){
+    if(!id){ if(box0) box0.innerHTML=fmLineupHTML(null,hn,an); return; }
+    fmLineups(id,function(x){
+      const box=document.getElementById('fmBox'); if(!box) return;
+      box.innerHTML=fmLineupHTML(x,hn,an);
+    });
+  });
+}
 function lvStatsHTML(d){
   const ev=d.events||[];
   const hid=(d.homeCompetitor||{}).id;
@@ -3629,6 +3759,7 @@ function lvStatsHTML(d){
     row('xG (محسوب)',xg(1).toFixed(2),xg(2).toFixed(2));
   }
   h+='</div>';
+  h+='<div id="msBox"><div class="lv-note">بنجيب إحصائيات الماتش من المصدر…</div></div>';
   h+='<div class="lv-note">'+(shots.length
     ? 'الإنذارات والطرد والتبديلات محسوبة من أحداث المصدر. الفرص وxG محسوبين من قائمة الفرص اللي المصدر بيبعتها للماتش ده.'
     : 'الإنذارات والطرد والتبديلات محسوبة من أحداث المصدر. المصدر ما بعتش قائمة فرص للماتش ده، فمفيش أرقام تسديد هنا.')
