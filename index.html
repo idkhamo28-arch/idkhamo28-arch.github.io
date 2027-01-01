@@ -689,6 +689,20 @@ input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:tex
 .sh-card .sh-note{color:#cfd8e6;font-size:11.5px;text-align:center;max-width:340px;line-height:1.8}
 .vcount{color:var(--mut2);font-size:11px}
 .vcount b{color:var(--ink)}
+.cmp{margin:10px 0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
+.cmp-h,.cmp-r{display:grid;grid-template-columns:1.4fr 1fr 1fr;align-items:center;font-size:12px}
+.cmp-h{background:#f6f8fb;font-weight:800;padding:8px 10px;font-size:11.5px}
+.cmp-r{padding:7px 10px;border-top:1px solid #f2f2f2}
+.cmp-r b{text-align:center;font-weight:800}
+.cmp-h span{text-align:center}
+.cmp-h span:first-child{text-align:right}
+.wr-wrap{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff;margin:10px 0}
+.wr-head,.wr-row{display:grid;grid-template-columns:1fr 1.3fr .7fr;align-items:center;gap:6px;padding:8px 10px;font-size:12px}
+.wr-head{background:#f6f8fb;font-size:11px;font-weight:800;color:var(--mut2)}
+.wr-row{border-top:1px solid #f2f2f2}
+.wr-row b{font-weight:800;cursor:pointer}
+.wr-row i{font-style:normal;font-size:10.5px;color:var(--mut2);text-align:left}
+.wr-row.none b{color:var(--mut2);font-weight:600;cursor:default}
 </style>
 </head>
 <body>
@@ -1391,7 +1405,7 @@ function ykMenuSections(){
     ['records','الأرقام القياسية'],['h2h','المواجهات'],['random','فاجئني'],
     ['pros','المحترفون'],['predict','مسابقة التوقعات'],['media','ألبوم الصور'],
     ['news','الأخبار'],['transfers','آخر الانتقالات'],['esports','Esports'],
-    ['reels','ريلز'],['sports','أخرى رياضات'],['install','ثبّت التطبيق']
+    ['reels','ريلز'],['sports','أخرى رياضات'],['winners','أرشيف الفائزين'],['install','ثبّت التطبيق']
   ];
 }
 function ykCompsHTML(){
@@ -2667,6 +2681,49 @@ function vcLoad(){
 }
 setTimeout(function(){ try{ vcLoad(); }catch(e){} }, 1500);
 /*VC_END*/
+/* ---------- winners archive ---------- */
+function seasonWinner(se){
+  if(typeof se.w==='number' && teams[se.w]) return {tid:se.w, how:'final'};
+  const ms=se.matches||[];
+  for(const m of ms){
+    const r=String(m[1]||'');
+    if(!r) continue;
+    const isFinal=/نهائي|final/i.test(r) && !/نصف|ربع|semi|quarter|1\/2/i.test(r);
+    if(!isFinal) continue;
+    const a=m[4], b=m[5];
+    if(typeof a==='number'&&typeof b==='number'&&a!==b) return {tid:(a>b?m[2]:m[3]), how:'final'};
+  }
+  const rows=(typeof standings==='function')?standings(se):[];
+  if(rows.length && rows[0] && rows[0].tid!=null) return {tid:rows[0].tid, how:'table'};
+  return null;
+}
+function openWinners(prefComp){
+  state.view='winners';
+  const list=comps.filter(c=>(c.seasons||[]).length);
+  let sel=prefComp&&comps.some(c=>c.id===prefComp)?prefComp:(state.comp&&comps.some(c=>c.id===state.comp)?state.comp:list[0].id);
+  const c=comps.find(x=>x.id===sel)||list[0];
+  const seasons=(c.seasons||[]).slice().sort((a,b)=>String(b.id).localeCompare(String(a.id)));
+  let found=0, byFinal=0, byTable=0, unknown=0;
+  const rows=seasons.map(function(se){
+    const w=seasonWinner(se);
+    if(!w){ unknown++; return '<div class="wr-row none"><span dir="ltr">'+esc(se.label||se.id)+'</span><b>مش محدد في بياناتنا</b><i></i></div>'; }
+    found++; if(w.how==='final') byFinal++; else byTable++;
+    return '<div class="wr-row"><span dir="ltr">'+esc(se.label||se.id)+'</span><b data-wt="'+w.tid+'">'+esc(tname(w.tid))+'</b><i>'+(w.how==='final'?'النهائي':'الترتيب')+'</i></div>';
+  }).join('');
+  let h='<div class="chead"><button class="back" id="backHome">→</button><div><div class="t">أرشيف الفائزين</div>'
+    +'<div class="s">'+fmt(seasons.length)+' موسم · '+esc(cname(c))+'</div></div></div><div class="pg">'
+    +'<select class="yk-select" id="wrComp">'+list.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===c.id?' selected':'')+'>'+esc(cname(x))+'</option>').join('')+'</select>';
+  h+='<div class="stale">الفايز اللي مكتوب جنبه «النهائي» جاي من نتيجة النهائي في بياناتنا. اللي مكتوب جنبه «الترتيب» محسوب من ترتيبنا للنظام من نتائج الموسم، لأن المصدر مش بيسمّي فايز للبطولة دي. اللي مفيش عنده فايز بنكتب إنه مش محدد بدل ما نخمّن.</div>';
+  h+='<div class="wr-wrap"><div class="wr-head"><span>الموسم</span><b>الفايز</b><i>إزاي</i></div>'+rows+'</div>';
+  h+='<div class="stale">'+fmt(found)+' موسم عنده فايز ('+fmt(byFinal)+' من النهائي، '+fmt(byTable)+' من الترتيب) و'+fmt(unknown)+' مش محدد.</div>';
+  h+='</div>';
+  document.getElementById('main').innerHTML=h;
+  const b=document.getElementById('backHome'); if(b) b.onclick=function(){ state.view='home'; renderHome(); window.scrollTo({top:0}); };
+  const selEl=document.getElementById('wrComp');
+  if(selEl) selEl.onchange=function(){ openWinners(selEl.value); };
+  document.querySelectorAll('[data-wt]').forEach(function(el){ el.onclick=function(){ openClub(+el.getAttribute('data-wt')); }; });
+  window.scrollTo({top:0});
+}
 /*FAV_START*/
 /* ---------- favourites page, reminders, share-as-image, install ---------- */
 function fvE(){ return LANG==='en'; }
@@ -3451,7 +3508,7 @@ function openCompare(){
   bindPlayerPick('ca',k=>{A.a=k; draw();}); bindPlayerPick('cb',k=>{A.b=k; draw();});
   window.scrollTo({top:0});
 }
-function openH2H(){
+function openH2H(a0,b0){
   state.prev={view:state.view,comp:state.comp,season:state.season}; state.view='h2h';
   let h=`<div class="chead"><button class="back" id="backFromClub">→</button><div><div class="t">المواجهات</div><div class="s">أي فريقين</div></div></div>`;
   h+=`<div class="stale">كل المواجهات اللي عندنا بين الفريقين في كل البطولات.</div>`;
@@ -3473,10 +3530,29 @@ function openH2H(){
       <div class="l"><b>${wb}</b><span>${esc(tname(S.b))}</span></div>
       <div class="g"><b>${ga}:${gb}</b><span>أهداف</span></div></div>
       <div class="sumline"><span><b>${ms.length}</b> ماتش</span></div>`;
+    const rec=function(tid){
+      const all=clubMatches(tid); let w=0,d=0,l=0,gf=0,ga=0;
+      for(const x of all){ const home=x.m[2]===tid; const a=home?x.m[4]:x.m[5], b=home?x.m[5]:x.m[4];
+        if(typeof a!=='number'||typeof b!=='number') continue;
+        gf+=a; ga+=b; if(a>b) w++; else if(a<b) l++; else d++; }
+      return {n:all.length,w:w,d:d,l:l,gf:gf,ga:ga};
+    };
+    const ra=rec(S.a), rb=rec(S.b);
+    const pct=function(r){ const tot=r.w+r.d+r.l; return tot?Math.round(100*r.w/tot):0; };
+    h+='<div class="cmp"><div class="cmp-h"><span></span><span>'+esc(tname(S.a))+'</span><span>'+esc(tname(S.b))+'</span></div>'
+      +'<div class="cmp-r"><span>ماتشات في بياناتنا</span><b>'+fmt(ra.n)+'</b><b>'+fmt(rb.n)+'</b></div>'
+      +'<div class="cmp-r"><span>فوز</span><b>'+fmt(ra.w)+'</b><b>'+fmt(rb.w)+'</b></div>'
+      +'<div class="cmp-r"><span>تعادل</span><b>'+fmt(ra.d)+'</b><b>'+fmt(rb.d)+'</b></div>'
+      +'<div class="cmp-r"><span>خسارة</span><b>'+fmt(ra.l)+'</b><b>'+fmt(rb.l)+'</b></div>'
+      +'<div class="cmp-r"><span>أهداف ليه</span><b>'+fmt(ra.gf)+'</b><b>'+fmt(rb.gf)+'</b></div>'
+      +'<div class="cmp-r"><span>أهداف عليه</span><b>'+fmt(ra.ga)+'</b><b>'+fmt(rb.ga)+'</b></div>'
+      +'<div class="cmp-r"><span>نسبة الفوز</span><b>'+fmt(pct(ra))+'٪</b><b>'+fmt(pct(rb))+'٪</b></div>'
+      +'</div><div class="stale">الأرقام دي من كل الماتشات اللي عندنا للفريقين في الملف، مش من تاريخهم الكامل بره الملف.</div>';
     h+=ms.map(x=>`<div class="ctx">${esc(cname(x.c))} · <span dir="ltr">${esc(x.s.label)}</span></div>`+matchRow(x.m,x.c,x.s,0)).join('')||'<div class="none">مفيش مواجهات بينهم في بياناتنا</div>';
     document.getElementById('hOut').innerHTML=h;
   };
   bindTeamPick('ta',i=>{S.a=i; draw();}); bindTeamPick('tb',i=>{S.b=i; draw();});
+  if(a0!=null&&b0!=null){ S.a=a0; S.b=b0; draw(); }
   window.scrollTo({top:0});
 }
 function openRecords(){
@@ -4364,7 +4440,7 @@ wireThanks();
     var map={'home':function(){state.q='';var q=document.getElementById('q');if(q)q.value='';state.view='home';state.comp=null;renderHome();},
       'p-leagues':function(){openYKPage('leagues');},'p-scorers':function(){openYKPage('scorers');},'p-shortcuts':function(){openYKPage('shortcuts');},
       'about-us':function(){openAboutUs();},'privacy':function(){openPrivacy();},
-      players:openPlayers,clubs:openClubs,leagues:openLeagues,countries:openCountries,awards:openAwards,today:openToday,egypt:openEgypt,records:openRecords,h2h:openH2H,random:openRandom,pros:openPros,predict:openPredict,media:openMedia,news:function(){openNews();},transfers:function(){openTransfers();},fav:openFav,install:openInstall,esports:function(){openSoon('esports');},reels:function(){openSoon('reels');},sports:function(){openSoon('sports');}};
+      players:openPlayers,clubs:openClubs,leagues:openLeagues,countries:openCountries,awards:openAwards,today:openToday,egypt:openEgypt,records:openRecords,h2h:openH2H,random:openRandom,pros:openPros,predict:openPredict,media:openMedia,news:function(){openNews();},transfers:function(){openTransfers();},fav:openFav,install:openInstall,winners:function(){openWinners();},esports:function(){openSoon('esports');},reels:function(){openSoon('reels');},sports:function(){openSoon('sports');}};
     var fn=map[v]; if(fn){ fn(); window.scrollTo({top:0}); }
   }); }
 })();
