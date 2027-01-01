@@ -1,0 +1,18 @@
+{
+  "name": "TEK1 KORA",
+  "short_name": "KORA",
+  "description": "نتائج وأهداف وترتيب الدوريات المصرية والعالمية، ومركز ماتش لايف بالدقيقة مع التعليق النصي، وأخبار وانتقالات من مصادرها.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#05060a",
+  "theme_color": "#05060a",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
