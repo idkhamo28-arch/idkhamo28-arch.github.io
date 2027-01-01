@@ -773,6 +773,34 @@ html[data-theme="dark"] #sheet .handle{background-image:linear-gradient(180deg,#
 .lv-pbp-row span{flex:1;color:var(--txt)}
 .lv-pbp-row.is-major span{font-weight:700}
 html[data-theme="dark"] .lv-pbp-row{border-bottom-color:rgba(255,255,255,.07)}
+
+.lv-stats{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:6px}
+.lv-st-row{display:grid;grid-template-columns:1fr 1.2fr 1fr;align-items:center;padding:7px 10px;border-top:1px solid rgba(17,20,24,.06);font-size:12.5px}
+.lv-st-row:first-child{border-top:0}
+.lv-st-row span{text-align:center;font-weight:800;color:var(--txt)}
+.lv-st-row em{font-style:normal;text-align:center;color:var(--mut2);font-size:11.5px}
+.lv-st-head{background:var(--card2)}
+.lv-st-head b{text-align:center;font-size:12px}
+html[data-theme="dark"] .lv-st-row{border-top-color:rgba(255,255,255,.07)}
+
+.pc-slots{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.pc-slot{position:relative}
+.pc-lbl{font-size:11px;color:var(--mut2);margin-bottom:4px;font-weight:700}
+.pc-in{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:11px;font:inherit;font-size:12.5px;background:var(--card);color:var(--txt)}
+.pc-sug{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+.pc-s{text-align:right;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:var(--card2);color:var(--txt);font:inherit;font-size:12px;cursor:pointer}
+.pc-open{margin-top:5px;background:none;border:0;color:var(--gold);font:inherit;font-size:11px;font-weight:700;cursor:pointer;padding:0}
+.pc-table{border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:6px}
+.pc-row{display:grid;grid-template-columns:1.3fr 1fr 1fr;align-items:center;gap:4px;padding:8px 10px;border-top:1px solid rgba(17,20,24,.06);font-size:12.5px}
+.pc-row:first-child{border-top:0}
+.pc-row em{font-style:normal;color:var(--mut2);font-size:11.5px}
+.pc-row span,.pc-row b{text-align:center}
+.pc-head{background:var(--card2);font-size:12px}
+.pc-na{color:var(--mut2);font-style:normal}
+html[data-theme="dark"] .pc-row{border-top-color:rgba(255,255,255,.07)}
+
+.lv-pbp-ar{display:block;color:var(--txt)}
+.lv-pbp-en{display:block;margin-top:2px;font-size:10.5px;opacity:.62;line-height:1.5}
 </style>
 </head>
 <body>
@@ -1489,7 +1517,7 @@ function ykMenuSections(){
     ['records','الأرقام القياسية'],['h2h','المواجهات'],['random','فاجئني'],
     ['pros','المحترفون'],['predict','مسابقة التوقعات'],['media','ألبوم الصور'],
     ['news','الأخبار'],['transfers','آخر الانتقالات'],['esports','Esports'],
-    ['reels','ريلز'],['sports','أخرى رياضات'],['winners','أرشيف الفائزين'],['report','بلّغ عن غلط'],['install','ثبّت التطبيق']
+    ['reels','ريلز'],['sports','أخرى رياضات'],['winners','أرشيف الفائزين'],['pcmp','مقارنة لاعبين'],['report','بلّغ عن غلط'],['install','ثبّت التطبيق']
   ];
 }
 function ykCompsHTML(){
@@ -1587,6 +1615,138 @@ function openReport(ctx){
     }catch(e){ fail(); }
   };
   tkReportSync();
+}
+
+
+/* ===== player comparison ===== */
+let PC={a:null,b:null,c:null};
+let PC_IDX=null;
+function pcIndex(){
+  if(PC_IDX) return PC_IDX;
+  const out=[]; const seen={};
+  const add=function(k,n){ if(seen[k]) return; seen[k]=1; out.push({k:k,n:n||k}); };
+  const P=DATA.players||{}, C=DATA.career||{}, B=DATA.bio||{};
+  for(const k in P) add(k, P[k].n);
+  for(const k in C) add(k, (C[k].src||'').replace(/_/g,' '));
+  for(const k in B) add(k, B[k].n);
+  PC_IDX=out;
+  return out;
+}
+function pcSearch(q){
+  const s=normPlayer(q||'').trim();
+  if(s.length<2) return [];
+  const idx=pcIndex(), out=[];
+  for(const it of idx){
+    const n=normPlayer(it.n||'');
+    if(n.indexOf(s)>=0 || normPlayer(it.k).indexOf(s)>=0){ out.push(it); if(out.length>=8) break; }
+  }
+  return out;
+}
+function pcNums(key){
+  const P=(DATA.players||{})[key]||null;
+  const C=(DATA.career||{})[key]||null;
+  const B=(DATA.bio||{})[key]||null;
+  const nm=(P&&P.n)||(C&&C.src&&C.src.replace(/_/g,' '))||(B&&B.n)||key;
+  const tot=(C&&C.total)||null;
+  const intl=(C&&C.intl)||null;
+  const apps=(tot&&typeof tot.apps==='number')?tot.apps:null;
+  const goals=(tot&&typeof tot.goals==='number')?tot.goals:null;
+  return {
+    key:key, name:nm,
+    pos:(B&&B.pos)||null,
+    dob:(B&&B.dob)||null,
+    h:(B&&B.h)||null,
+    bp:(B&&B.bp)||null,
+    ourGoals:(P&&typeof P.g==='number')?P.g:null,
+    ourMatches:(P&&P.m)?P.m.length:null,
+    apps:apps, goals:goals,
+    per:(apps&&goals!==null&&apps>0)?(goals/apps):null,
+    clubs:(C&&C.clubs)?C.clubs.length:null,
+    span:(function(){
+      if(!C||!C.clubs||!C.clubs.length) return null;
+      const yrs=C.clubs.map(c=>String(c.years||'')).filter(Boolean);
+      if(!yrs.length) return null;
+      const first=(yrs[0].match(/\d{4}/)||[])[0];
+      const lastm=(yrs[yrs.length-1].match(/\d{4}/g)||[]);
+      const last=lastm.length?lastm[lastm.length-1]:null;
+      if(!first||!last) return yrs[0];
+      return first+' - '+last;
+    })(),
+    caps:(intl&&typeof intl.caps==='number')?intl.caps:null,
+    igoals:(intl&&typeof intl.goals==='number')?intl.goals:null
+  };
+}
+function pcVal(v,kind){
+  if(v===null||v===undefined||v==='') return '<i class="pc-na">—</i>';
+  if(kind==='ratio') return fmt2(v);
+  if(kind==='num') return fmt(v);
+  return esc(String(v));
+}
+function fmt2(x){ return (Math.round(x*100)/100).toFixed(2); }
+function pcRender(){
+  const slots=['a','b','c'];
+  const keys=slots.map(x=>PC[x]).filter(Boolean);
+  const rows=[
+    ['المركز',s=>s.pos],
+    ['سنة الميلاد',s=>s.dob?String(s.dob).slice(0,4):null],
+    ['الطول (م)',s=>s.h],
+    ['مكان الميلاد',s=>s.bp],
+    ['أهداف في ماتشاتنا',s=>s.ourGoals,'num'],
+    ['ماتشات سجّل فيها عندنا',s=>s.ourMatches,'num'],
+    ['مشاركات (المسيرة)',s=>s.apps,'num'],
+    ['أهداف (المسيرة)',s=>s.goals,'num'],
+    ['أهداف لكل ماتش',s=>s.per,'ratio'],
+    ['عدد الأندية',s=>s.clubs,'num'],
+    ['سنين المسيرة',s=>s.span],
+    ['كؤوس دولية',s=>s.caps,'num'],
+    ['أهداف دولية',s=>s.igoals,'num']
+  ];
+  let h='<div class="chead"><button class="back" id="backHome">→</button><div><div class="t">مقارنة لاعبين</div>'
+    +'<div class="s">لعبين أو تلاتة جنب بعض</div></div></div><div class="pg">';
+  h+='<div class="pc-slots">';
+  for(const sl of slots){
+    const cur=PC[sl]?pcNums(PC[sl]):null;
+    h+='<div class="pc-slot"><div class="pc-lbl">'+(sl==='c'?'اختياري':'لاعب '+(sl==='a'?'١':'٢'))+'</div>'
+      +'<input class="pc-in" data-slot="'+sl+'" placeholder="اكتب اسم اللاعب" value="'+(cur?esc(cur.name):'')+'" autocomplete="off">'
+      +'<div class="pc-sug" data-sug="'+sl+'"></div>'
+      +(cur?'<button class="pc-open" data-open="'+esc(cur.key)+'">صفحة اللاعب ‹</button>':'')
+      +'</div>';
+  }
+  h+='</div>';
+  if(keys.length<2){
+    h+='<div class="upnone">اختار لاعبين على الأقل. الأرقام كلها من الملف: المسيرة من جدول إحصائيات المسيرة، والأهداف اللي في ماتشاتنا من نتايج الملف نفسه.</div>';
+  } else {
+    const st=keys.map(pcNums);
+    const cols='style="grid-template-columns:1.25fr repeat('+st.length+',1fr)"';
+    h+='<div class="pc-table"><div class="pc-row pc-head" '+cols+'><b>اللاعب</b>'+st.map(x=>'<b>'+esc(x.name)+'</b>').join('')+'</div>';
+    for(const [label,get,kind] of rows){
+      h+='<div class="pc-row" '+cols+'><em>'+esc(label)+'</em>'+st.map(x=>'<span>'+pcVal(get(x),kind)+'</span>').join('')+'</div>';
+    }
+    h+='</div>';
+    h+='<div class="lv-note">الشرطة «—» معناها إن الرقم ده مش موجود في بياناتنا، ومش صفر. المسيرة والأندية جاية من جدول إحصائيات المسيرة، وأهداف «في ماتشاتنا» محسوبة من النتايج الموجودة في الملف بس.</div>';
+  }
+  h+='</div>';
+  document.getElementById('main').innerHTML=h;
+  const bb=document.getElementById('backHome'); if(bb) bb.onclick=()=>{state.view='home';renderHome();};
+  document.querySelectorAll('.pc-in').forEach(function(inp){
+    const sl=inp.getAttribute('data-slot');
+    inp.oninput=function(){
+      const box=document.querySelector('[data-sug="'+sl+'"]');
+      const res=pcSearch(inp.value);
+      box.innerHTML=res.map(r=>'<button class="pc-s" data-pick="'+esc(r.k)+'" data-slot="'+sl+'">'+esc(r.n)+'</button>').join('');
+    };
+  });
+  document.querySelectorAll('.pc-s').forEach(function(b){
+    b.onclick=function(){ PC[b.getAttribute('data-slot')]=b.getAttribute('data-pick'); pcRender(); };
+  });
+  document.querySelectorAll('.pc-open').forEach(function(b){
+    b.onclick=function(){ openPlayer(b.getAttribute('data-open')); };
+  });
+}
+function openPlayerCmp(){
+  state.prev={view:state.view,comp:state.comp,season:state.season};
+  state.view='pcmp';
+  pcRender(); window.scrollTo({top:0});
 }
 
 function ykBuildMenu(){
@@ -3346,6 +3506,7 @@ function lvRender(){
   h+='</div>';
   h+='<div class="lv-h">التعليق النصي</div>'+lvCommentaryHTML(d);
   h+='<div class="lv-h">الأحداث</div>'+lvEventsHTML(d);
+  h+='<div class="lv-h">إحصائيات الماتش</div>'+lvStatsHTML(d);
   h+='<div class="lv-h">تعليق المصدر دقيقة بدقيقة</div>'+lvPbpHTML();
   h+='<div class="lv-h">التشكيل</div>'+lvLineupsHTML(d);
   h+='<div class="lv-note">كل حدث هنا جاي من المصدر زي ما هو. اللي مش موجود عند المصدر مش بنكتبه. التعليق النصي فوق بالعربي من الأحداث، وتعليق المصدر تحت بالإنجليزي زي ما هو — مش بنترجمه عشان ما نغيّرش كلامه.</div>';
@@ -3382,19 +3543,114 @@ function lvPbpFetch(g){
     if(!j||!j.Messages){ LV.pbpFail++; return; }
     LV.pbp=j.Messages; LV.pbpFail=0;
     if(state.view==='live' && LV.id===g.id) lvRender();
+    lvTrRun();
   }).catch(function(){ LV.pbpFail++; });
 }
+
+function lvStatsHTML(d){
+  const ev=d.events||[];
+  const hid=(d.homeCompetitor||{}).id;
+  const sideOf=e=>(e&&e.competitorId===hid)?1:2;
+  const cnt=(id,n)=>ev.filter(e=>e&&e.eventType&&e.eventType.id===id&&sideOf(e)===n).length;
+  const yc=n=>cnt(2,n);
+  const rc=n=>cnt(3,n);
+  const sb=n=>cnt(1000,n);
+  const shots=((d.chartEvents||{}).events)||[];
+  const sh=n=>shots.filter(x=>x.competitorNum===n).length;
+  const sot=n=>shots.filter(x=>x.competitorNum===n&&['Saved','Goal'].indexOf((x.outcome||{}).name)>=0).length;
+  const xg=n=>shots.filter(x=>x.competitorNum===n).reduce((a,x)=>a+(parseFloat(x.xg)||0),0);
+  const hn=(d.homeCompetitor||{}).name||'';
+  const an=(d.awayCompetitor||{}).name||'';
+  let h='<div class="lv-stats"><div class="lv-st-row lv-st-head"><b>'+esc(hn)+'</b><i></i><b>'+esc(an)+'</b></div>';
+  const row=(label,a,b,extra)=>{
+    const na=(a===null||a===undefined), nb=(b===null||b===undefined);
+    h+='<div class="lv-st-row"><span>'+esc(na?'—':String(a))+'</span><em>'+esc(label)+'</em><span>'+esc(nb?'—':String(b))+'</span></div>';
+  };
+  row('إنذار',yc(1),yc(2));
+  row('طرد',rc(1),rc(2));
+  row('تبديلات',sb(1),sb(2));
+  if(shots.length){
+    row('فرص (تسديدات)',sh(1),sh(2));
+    row('فرص على المرمى',sot(1),sot(2));
+    row('xG (محسوب)',xg(1).toFixed(2),xg(2).toFixed(2));
+  }
+  h+='</div>';
+  h+='<div class="lv-note">'+(shots.length
+    ? 'الإنذارات والطرد والتبديلات محسوبة من أحداث المصدر. الفرص وxG محسوبين من قائمة الفرص اللي المصدر بيبعتها للماتش ده.'
+    : 'الإنذارات والطرد والتبديلات محسوبة من أحداث المصدر. المصدر ما بعتش قائمة فرص للماتش ده، فمفيش أرقام تسديد هنا.')
+    +' الاستحواذ والركنيات والأخطاء مش موجودين عند المصدر — مش بنكتبهم.</div>';
+  return h;
+}
+
+
+/* ---- Arabic translation of the source lines (free service, cached on the device) ---- */
+const LV_TR_KEY='tek1_tr_v1';
+let LV_TR=null, LV_TR_OFF=false, LV_TR_BUSY=false;
+function lvTrLoad(){ if(LV_TR) return LV_TR; try{ LV_TR=JSON.parse(localStorage.getItem(LV_TR_KEY)||'{}')||{}; }catch(e){ LV_TR={}; } return LV_TR; }
+function lvTrSave(){ try{
+  const k=Object.keys(LV_TR);
+  if(k.length>900){ for(let i=0;i<k.length-700;i++) delete LV_TR[k[i]]; }
+  localStorage.setItem(LV_TR_KEY,JSON.stringify(LV_TR));
+}catch(e){} }
+function lvTrHash(s){ let h=5381; for(let i=0;i<s.length;i++){ h=((h*33)^s.charCodeAt(i))>>>0; } return 'h'+h.toString(36); }
+function lvTrGet(s){ const t=lvTrLoad(); return t[lvTrHash(s)]||null; }
+function lvTrPut(s,v){ const t=lvTrLoad(); t[lvTrHash(s)]=v; lvTrSave(); }
+function lvTrBatches(ms,maxChars,maxLines){
+  const pend=[];
+  for(let i=ms.length-1;i>=0 && pend.length<maxLines;i--){
+    const c=ms[i]&&ms[i].Comment; if(!c) continue;
+    if(lvTrGet(c)) continue;
+    pend.push(c);
+  }
+  const out=[]; let cur=[], len=0;
+  for(const c of pend){
+    if(cur.length && (len+c.length+4)>maxChars){ out.push(cur); cur=[]; len=0; }
+    cur.push(c); len+=c.length+4;
+  }
+  if(cur.length) out.push(cur);
+  return out.slice(0,4); /* at most four requests per run, the service has a daily free limit */
+}
+function lvTrRun(){
+  if(LV_TR_OFF||LV_TR_BUSY) return;
+  const ms=LV.pbp; if(!ms||!ms.length) return;
+  const batches=lvTrBatches(ms,420,20);
+  if(!batches.length) return;
+  LV_TR_BUSY=true;
+  const step=function(i){
+    if(i>=batches.length){ LV_TR_BUSY=false; if(state.view==='live') lvRender(); return; }
+    const b=batches[i];
+    const q=b.join(' || ');
+    fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(q)+'&langpair=en|ar',{cache:'no-store'})
+      .then(r=>r.json())
+      .then(function(j){
+        if(!j||j.quotaFinished||!j.responseData||typeof j.responseData.translatedText!=='string'){ LV_TR_OFF=true; LV_TR_BUSY=false; if(state.view==='live') lvRender(); return; }
+        const parts=String(j.responseData.translatedText).split(/\s*\|\|\s*/);
+        if(parts.length===b.length){ for(let k=0;k<b.length;k++){ if(parts[k]) lvTrPut(b[k],parts[k]); } }
+        step(i+1);
+      })
+      .catch(function(){ LV_TR_OFF=true; LV_TR_BUSY=false; if(state.view==='live') lvRender(); });
+  };
+  step(0);
+}
+
 function lvPbpHTML(){
   const ms=LV.pbp;
   if(!ms||!ms.length) return '<div class="lv-note">'+(LV.pbpFail?'المصدر ما ردّش على تعليقه دلوقتي.':'مفيش تعليق من المصدر للماتش ده لحد دلوقتي.')+'</div>';
+  let trCount=0;
   const rows=ms.slice().reverse().map(function(x){
     const t=(x.TimeLineSecondaryText||'')||(x.Timeline?x.Timeline+'\'':'');
     const c=x.Comment||x.Title||'';
     const maj=x.IsMajor?' is-major':'';
     if(!c) return '';
-    return '<div class="lv-pbp-row'+maj+'"><b dir="ltr">'+esc(String(t))+'</b><span dir="ltr">'+esc(String(c))+'</span></div>';
+    const ar=lvTrGet(c);
+    if(ar) trCount++;
+    return '<div class="lv-pbp-row'+maj+'"><b dir="ltr">'+esc(String(t))+'</b><span>'
+      +(ar?('<span class="lv-pbp-ar">'+esc(ar)+'</span><span class="lv-pbp-en" dir="ltr">'+esc(String(c))+'</span>')
+          :('<span dir="ltr">'+esc(String(c))+'</span>'))
+      +'</span></div>';
   }).join('');
-  return '<div class="lv-pbp">'+rows+'</div>';
+  const note=(trCount?'<div class="lv-note">العربي مترجم آليًا من تعليق المصدر، والإنجليزي تحت كل سطر زي ما المصدر كتبه. الترجمة الآلية ممكن تغلط في أسماء اللاعيبة.</div>':'')+((!trCount&&LV_TR_OFF)?'<div class="lv-note">خدمة الترجمة المجانية وقفت دلوقتي (حدها اليومي)، فبنعرض تعليق المصدر بالإنجليزي زي ما هو.</div>':'')+((!trCount&&!LV_TR_OFF)?'<div class="lv-note">بنجهّز الترجمة العربية…</div>':'');
+  return note+'<div class="lv-pbp">'+rows+'</div>';
 }
 function lvOpen(gid){
   if(!gid) return;
@@ -4206,6 +4462,7 @@ function openCard(key){
 /* ---------- Arabic / English interface toggle ---------- */
 let LANG=(()=>{ try{ return localStorage.getItem('tek1_lang')||'ar'; }catch(e){ return 'ar'; } })();
 const EN={
+ 'مقارنة لاعبين':'Compare players','اكتب اسم اللاعب':'Type a player name','مشاركات (المسيرة)':'Career apps','أهداف (المسيرة)':'Career goals','أهداف لكل ماتش':'Goals per match','أهداف في ماتشاتنا':'Goals in our matches',
  'بلّغ عن غلط':'Report a mistake','إيه الغلط؟':'What is wrong?','تفاصيل (اختياري)':'Details (optional)','انسخ التقرير':'Copy the report','افتحه على GitHub':'Open it on GitHub',
  'الوضع الليلي':'Dark mode','الوضع النهاري':'Light mode',
  'أكتر الهدافين في بياناتنا':'Top scorers in our data',
@@ -4647,7 +4904,7 @@ wireThanks();
     var map={'home':function(){state.q='';var q=document.getElementById('q');if(q)q.value='';state.view='home';state.comp=null;renderHome();},
       'p-leagues':function(){openYKPage('leagues');},'p-scorers':function(){openYKPage('scorers');},'p-shortcuts':function(){openYKPage('shortcuts');},
       'about-us':function(){openAboutUs();},'privacy':function(){openPrivacy();},
-      players:openPlayers,clubs:openClubs,leagues:openLeagues,countries:openCountries,awards:openAwards,today:openToday,egypt:openEgypt,records:openRecords,h2h:openH2H,random:openRandom,pros:openPros,predict:openPredict,media:openMedia,news:function(){openNews();},transfers:function(){openTransfers();},fav:openFav,install:openInstall,winners:function(){openWinners();},report:function(){openReport();},esports:function(){openSoon('esports');},reels:function(){openSoon('reels');},sports:function(){openSoon('sports');}};
+      players:openPlayers,clubs:openClubs,leagues:openLeagues,countries:openCountries,awards:openAwards,today:openToday,egypt:openEgypt,records:openRecords,h2h:openH2H,random:openRandom,pros:openPros,predict:openPredict,media:openMedia,news:function(){openNews();},transfers:function(){openTransfers();},fav:openFav,install:openInstall,winners:function(){openWinners();},report:function(){openReport();},pcmp:function(){openPlayerCmp();},esports:function(){openSoon('esports');},reels:function(){openSoon('reels');},sports:function(){openSoon('sports');}};
     var fn=map[v]; if(fn){ fn(); window.scrollTo({top:0}); }
   }); }
 })();
