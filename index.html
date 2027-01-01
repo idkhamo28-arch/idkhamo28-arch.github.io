@@ -411,6 +411,10 @@ details.lu summary .hint{font-size:10.5px;color:#9fb0c6}
 details.lu summary::after{content:'▾';margin-inline-start:auto;color:#9fb0c6;font-size:12px}
 details.lu[open] summary::after{content:'▴'}
 details.lu[open] summary .hint{display:none}
+
+.devonly{display:none!important}
+body.dev .devonly{display:block!important}
+body.dev .devonly.chip{display:inline-block!important}
 </style>
 </head>
 <body>
@@ -1005,17 +1009,17 @@ function openSettings(){
       <div class="meta">${E?'Everything here is stored on this device only':'كل حاجة هنا بتتحفظ على جهازك بس'}</div></div>
     <div class="panel" style="display:flex;flex-direction:column;gap:10px">
       <button class="chip" id="setLang">${E?'Language: English — tap to switch to Arabic':'اللغة: عربي — دوس للتبديل للإنجليزي'}</button>
-      <div class="stage">${E?'Live scores token (football-data.org)':'مفتاح المباشر (football-data.org)'}</div>
-      <input class="cq" id="setTok" placeholder="${E?'paste your token':'الصق التوكن هنا'}" value="${esc(tok)}">
+      <div class="devonly"><div class="stage">${E?'Live scores token (football-data.org)':'مفتاح المباشر (football-data.org)'}</div>
+      <input class="cq" id="setTok" placeholder="${E?'paste your token':'الصق التوكن هنا'}" value="${esc(tok)}"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="chip" id="setTokSave">${E?'Save token':'حفظ المفتاح'}</button>
-        <button class="chip" id="setTokClear">${E?'Remove token':'مسح المفتاح'}</button>
+        <button class="chip devonly" id="setTokSave">${E?'Save token':'حفظ المفتاح'}</button>
+        <button class="chip devonly" id="setTokClear">${E?'Remove token':'مسح المفتاح'}</button>
         <button class="chip" id="setFavClear">${E?'Clear favourites':'مسح المفضلة'}</button>
         <button class="chip" id="setAbout">${E?'About the data':'عن البيانات'}</button>
         <button class="chip" id="setThanks">${E?'Dedication':'الإهداء'}</button>
       </div>
-      <div class="stale">${E?'The token is only used by the live page; it never leaves this device.':'المفتاح بيستخدم في صفحة المباشر بس، ومش بيطلع من الجهاز.'}</div>
-      <div class="stale">${E?'Egyptian competitions (Premier League, Cup, Super Cup, League Cup) come from 365scores with no key and no signup. The snapshot is kept for 60 seconds, and while a match is in progress the page refreshes itself every minute (never more than one request every 30 seconds). If a refresh fails the last good data stays on screen.':'المصري (الدوري المصري وكأس مصر والسوبر وكأس الرابطة) بيتجاب من 365scores من غير مفتاح ولا تسجيل. النسخة بتتحفظ ٦٠ ثانية، ووقت ما فيه ماتش شغال الصفحة بتحدّث نفسها كل دقيقة (ومش أكتر من طلب واحد كل ٣٠ ثانية). لو التحديث فشل، آخر نسخة صحيحة بتفضل على الشاشة.'}</div>
+      <div class="stale devonly">${E?'The token is only used by the live page; it never leaves this device.':'المفتاح بيستخدم في صفحة المباشر بس، ومش بيطلع من الجهاز.'}</div>
+      <div class="stale devonly">${E?'Egyptian competitions (Premier League, Cup, Super Cup, League Cup) come from 365scores with no key and no signup. The snapshot is kept for 60 seconds, and while a match is in progress the page refreshes itself every minute (never more than one request every 30 seconds). If a refresh fails the last good data stays on screen.':'المصري (الدوري المصري وكأس مصر والسوبر وكأس الرابطة) بيتجاب من 365scores من غير مفتاح ولا تسجيل. النسخة بتتحفظ ٦٠ ثانية، ووقت ما فيه ماتش شغال الصفحة بتحدّث نفسها كل دقيقة (ومش أكتر من طلب واحد كل ٣٠ ثانية). لو التحديث فشل، آخر نسخة صحيحة بتفضل على الشاشة.'}</div>
     </div>`;
   showSheet();
   const g=id=>document.getElementById(id);
@@ -2882,6 +2886,29 @@ function wireThanks(){
   }, true);
 }
 wireThanks();
+</script>
+
+<script>
+(function(){
+  var last=0,n=0;
+  document.addEventListener('click',function(e){
+    var l=e.target&&e.target.closest?e.target.closest('.logo'):null;
+    if(!l) return;
+    var now=Date.now();
+    if(now-last>1500) n=0;
+    last=now; n++;
+    if(n>=5){
+      n=0;
+      var on=document.body.classList.toggle('dev');
+      try{localStorage.setItem('tek1dev',on?'1':'0');}catch(_){}
+      var d=document.createElement('div');
+      d.textContent=on?'وضع المطور: مفعّل':'وضع المطور: مقفول';
+      d.style.cssText='position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1b1b1b;color:#f0c869;padding:10px 16px;border-radius:999px;font:600 13px system-ui;z-index:99999;border:1px solid #3a3a3a';
+      document.body.appendChild(d); setTimeout(function(){d.remove();},1800);
+    }
+  },true);
+  try{ if(localStorage.getItem('tek1dev')==='1') document.body.classList.add('dev'); }catch(_){}
+})();
 </script>
 </body>
 </html>
