@@ -4879,6 +4879,7 @@ function bootApp(){
     DATA=loadData();
     teams=DATA.teams||[]; comps=DATA.comps||[]; meta=DATA.meta||{};
     startApp();
+    try{ if(typeof afLoad==='function') afLoad(); }catch(e){}
     mergeLater();
   }catch(e){
     const msg=(e&&e.message==='old-browser')
