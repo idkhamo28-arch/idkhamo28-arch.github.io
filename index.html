@@ -765,6 +765,14 @@ html[data-theme="dark"] .nw-note{background:var(--card2);color:var(--mut)}
 html[data-theme="dark"] .nw-warn{background:rgba(255,208,138,.12);border-color:rgba(255,208,138,.35);color:#ffd08a}
 html[data-theme="dark"] .nw-meta .b{background:rgba(75,155,255,.16);color:#cfe3ff}
 html[data-theme="dark"] #sheet .handle{background-image:linear-gradient(180deg,#33465c,rgba(51,70,92,0))}
+
+.lv-pbp{max-height:340px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--card2)}
+.lv-pbp-row{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid rgba(17,20,24,.06);font-size:12px;line-height:1.6}
+.lv-pbp-row:last-child{border-bottom:0}
+.lv-pbp-row b{flex:0 0 44px;color:var(--mut2);font-weight:800;font-size:11px}
+.lv-pbp-row span{flex:1;color:var(--txt)}
+.lv-pbp-row.is-major span{font-weight:700}
+html[data-theme="dark"] .lv-pbp-row{border-bottom-color:rgba(255,255,255,.07)}
 </style>
 </head>
 <body>
@@ -3138,7 +3146,7 @@ setTimeout(swRegister, 2500);
 /*FAV_END*/
 
 /*LIVE_START*/
-let LV={id:null,data:null,at:0,timer:null,fail:0,prevView:null};
+let LV={id:null,data:null,at:0,timer:null,fail:0,prevView:null,pbp:null,pbpAt:0,pbpFail:0};
 const LV_EV={1:['⚽','هدف'],2:['🟨','إنذار'],3:['🟥','طرد'],1000:['🔁','تبديل']};
 function lvStatusAr(t){
   const s=String(t||'').toLowerCase();
@@ -3338,8 +3346,9 @@ function lvRender(){
   h+='</div>';
   h+='<div class="lv-h">التعليق النصي</div>'+lvCommentaryHTML(d);
   h+='<div class="lv-h">الأحداث</div>'+lvEventsHTML(d);
+  h+='<div class="lv-h">تعليق المصدر دقيقة بدقيقة</div>'+lvPbpHTML();
   h+='<div class="lv-h">التشكيل</div>'+lvLineupsHTML(d);
-  h+='<div class="lv-note">كل حدث هنا جاي من المصدر زي ما هو. اللي مش موجود عند المصدر مش بنكتبه.</div>';
+  h+='<div class="lv-note">كل حدث هنا جاي من المصدر زي ما هو. اللي مش موجود عند المصدر مش بنكتبه. التعليق النصي فوق بالعربي من الأحداث، وتعليق المصدر تحت بالإنجليزي زي ما هو — مش بنترجمه عشان ما نغيّرش كلامه.</div>';
   h+='</div>';
   document.getElementById('main').innerHTML=h;
   const b=document.getElementById('backHome'); if(b) b.onclick=lvBack;
@@ -3354,14 +3363,42 @@ function lvFetch(){
       if(LV.id!==gid) return;
       if(!j||!j.game){ LV.fail++; lvRender(); return; }
       if(lvIsExcluded(j.game)){ LV.data=j.game; LV.at=Date.now(); LV.fail=0; lvStop(); lvRender(); return; }
-      LV.data=j.game; LV.at=Date.now(); LV.fail=0; lvRender();
+      LV.data=j.game; LV.at=Date.now(); LV.fail=0; lvRender(); lvPbpFetch(j.game);
       if(LV.data.statusGroup===4) lvStop();
     })
     .catch(()=>{ if(LV.id!==gid) return; LV.fail++; lvRender(); });
 }
+
+/* ---- source play-by-play (the feed the source itself points to) ---- */
+const LV_PBP_GAP=55000; /* once a minute at most, even though the match polls every 30s */
+function lvPbpFetch(g){
+  if(!g) return;
+  const u=(g.playByPlay&&g.playByPlay.feedURL)||'';
+  if(!u){ LV.pbp=null; return; }
+  if(LV.pbp && g.statusGroup===4) return;          /* finished: one good copy is enough */
+  if(LV.pbpAt && (Date.now()-LV.pbpAt)<LV_PBP_GAP) return;
+  LV.pbpAt=Date.now();
+  fetch(u,{cache:'no-store'}).then(r=>r.json()).then(function(j){
+    if(!j||!j.Messages){ LV.pbpFail++; return; }
+    LV.pbp=j.Messages; LV.pbpFail=0;
+    if(state.view==='live' && LV.id===g.id) lvRender();
+  }).catch(function(){ LV.pbpFail++; });
+}
+function lvPbpHTML(){
+  const ms=LV.pbp;
+  if(!ms||!ms.length) return '<div class="lv-note">'+(LV.pbpFail?'المصدر ما ردّش على تعليقه دلوقتي.':'مفيش تعليق من المصدر للماتش ده لحد دلوقتي.')+'</div>';
+  const rows=ms.slice().reverse().map(function(x){
+    const t=(x.TimeLineSecondaryText||'')||(x.Timeline?x.Timeline+'\'':'');
+    const c=x.Comment||x.Title||'';
+    const maj=x.IsMajor?' is-major':'';
+    if(!c) return '';
+    return '<div class="lv-pbp-row'+maj+'"><b dir="ltr">'+esc(String(t))+'</b><span dir="ltr">'+esc(String(c))+'</span></div>';
+  }).join('');
+  return '<div class="lv-pbp">'+rows+'</div>';
+}
 function lvOpen(gid){
   if(!gid) return;
-  LV.id=gid; LV.data=null; LV.at=0; LV.fail=0;
+  LV.id=gid; LV.data=null; LV.at=0; LV.fail=0; LV.pbp=null; LV.pbpAt=0; LV.pbpFail=0;
   state.view='live';
   lvRender(); window.scrollTo({top:0});
   lvFetch();
