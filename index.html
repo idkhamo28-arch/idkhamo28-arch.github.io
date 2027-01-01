@@ -687,6 +687,8 @@ input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:tex
 .sh-card .sh-img{width:100%;max-width:420px;border-radius:14px;border:1px solid rgba(255,255,255,.15)}
 .sh-card .sh-btns{display:flex;gap:8px}
 .sh-card .sh-note{color:#cfd8e6;font-size:11.5px;text-align:center;max-width:340px;line-height:1.8}
+.vcount{color:var(--mut2);font-size:11px}
+.vcount b{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -1513,6 +1515,7 @@ function openSettings(){
         <button class="chip" id="setThanks">${E?'Dedication':'الإهداء'}</button>
       </div>
       <div class="stale">${E?'The token is only used by the live page; it never leaves this device.':'المفتاح بيستخدم في صفحة المباشر بس، ومش بيطلع من الجهاز.'}</div>
+      <div class="stale">${E?'The visit counter in the footer is a free third-party service (abacus.jasoncameron.dev). It counts page opens, not people, and it needs a connection to update.':'عداد الزيارات اللي في الفوتر خدمة خارجية مجانية (abacus.jasoncameron.dev). بيعدّ مرات فتح الصفحة مش عدد الناس، ومحتاج نت عشان يتحدّث.'}</div>
       <div class="stale">${E?'Egyptian competitions (Premier League, Cup, Super Cup, League Cup) come from 365scores with no key and no signup. The snapshot is kept for 60 seconds, and while a match is in progress the page refreshes itself every minute (never more than one request every 30 seconds). If a refresh fails the last good data stays on screen.':'المصري (الدوري المصري وكأس مصر والسوبر وكأس الرابطة) بيتجاب من 365scores من غير مفتاح ولا تسجيل. النسخة بتتحفظ ٦٠ ثانية، ووقت ما فيه ماتش شغال الصفحة بتحدّث نفسها كل دقيقة (ومش أكتر من طلب واحد كل ٣٠ ثانية). لو التحديث فشل، آخر نسخة صحيحة بتفضل على الشاشة.'}</div>
     </div>`;
   showSheet();
@@ -2088,6 +2091,17 @@ function openPlayers(preCountry){
   });
   window.scrollTo({top:0});
 }
+function careerTableHTML(CT){
+  const E=(LANG==='en');
+  const tot=(CT.total&&CT.total.goals||0)+((CT.intl&&CT.intl.goals)||0);
+  let h='<div class="stage">'+(E?'Career table':'جدول المسيرة')+'</div>';
+  h+='<div class="ctab"><div class="ch"><span>'+(E?'Club':'النادي')+'</span><span>'+(E?'Years':'السنين')+'</span><span>'+(E?'Apps':'ماتشات')+'</span><span>'+(E?'Goals':'أهداف')+'</span></div>';
+  for(const c of (CT.clubs||[])) h+='<div class="cr"><span>'+esc(c.club)+'</span><span dir="ltr">'+esc(c.years||'')+'</span><span>'+fmt(c.apps||0)+'</span><span>'+fmt(c.goals||0)+'</span></div>';
+  if(CT.intl) h+='<div class="cr intl"><span>'+(E?'National team':'المنتخب')+'</span><span></span><span>'+fmt(CT.intl.caps||0)+'</span><span>'+fmt(CT.intl.goals||0)+'</span></div>';
+  h+='<div class="cr tot"><span>'+(E?'Career total':'إجمالي المسيرة')+'</span><span></span><span>'+fmt((CT.total&&CT.total.apps||0)+((CT.intl&&CT.intl.caps)||0))+'</span><span>'+fmt(tot)+'</span></div></div>';
+  h+='<div class="stale">'+(E?'From the published career statistics table. Apps and goals are as the source lists them.':'من جدول إحصائيات المسيرة المنشور. الماتشات والأهداف زي ما المصدر كاتبها.')+'</div>';
+  return h;
+}
 function openPlayer(key){
   const p=DATA.players[key];
   state.prev={view:state.view, comp:state.comp, season:state.season};
@@ -2122,6 +2136,7 @@ function openPlayer(key){
   h+=`<div class="wrow"><button class="chip" id="sayBtn"${spk?"":" style=\"display:none\""}>🔊 اسمع الاسم</button><button class="chip" id="cardBtn">كارت اللاعب</button></div>`;
   const wl=wikiLink(key);
   if(wl) h+=`<div class="wrow">${wl}<span>${esc((DATA.wl[key]||{}).d||'')}</span></div>`;
+  try{ const __CT=(DATA.career||{})[key]; if(__CT&&(__CT.clubs||[]).length){ h+=careerTableHTML(__CT); } }catch(e){}
   if(b){
     const age=b.dob?Math.floor((Date.parse(meta.today)-Date.parse(b.dob))/31557600000):null;
     h+=`<div class="bio">
@@ -2632,6 +2647,26 @@ function openTransfers(){
 }
 /*NEWS_END*/
 
+/* ---------- visitor counter (free, no key, no signup) ---------- */
+const VC={host:'https://abacus.jasoncameron.dev',ns:'tek1kora',key:'site',val:null,err:'',tried:false};
+function vcPaint(){
+  const el=document.getElementById('vcCount'); if(!el) return;
+  try{ el.textContent=(VC.val!=null)?Number(VC.val).toLocaleString('ar-EG'):'—'; }catch(e){ el.textContent=(VC.val!=null)?String(VC.val):'—'; }
+}
+function vcLoad(){
+  if(VC.tried) return; VC.tried=true;
+  let bump=false;
+  try{ bump=!sessionStorage.getItem('tek1_vc_seen'); }catch(e){ bump=true; }
+  const u=VC.host+'/'+(bump?'hit':'get')+'/'+VC.ns+'/'+VC.key;
+  fetch(u,{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('http '+r.status); return r.json(); })
+    .then(function(j){
+      if(typeof j.value==='number'){ VC.val=j.value; if(bump){ try{ sessionStorage.setItem('tek1_vc_seen','1'); }catch(e){} } }
+      vcPaint();
+    })
+    .catch(function(e){ VC.err=String((e&&e.message)||e); vcPaint(); });
+}
+setTimeout(function(){ try{ vcLoad(); }catch(e){} }, 1500);
+/*VC_END*/
 /*FAV_START*/
 /* ---------- favourites page, reminders, share-as-image, install ---------- */
 function fvE(){ return LANG==='en'; }
@@ -4294,8 +4329,9 @@ function applyHash(){
 window.addEventListener('hashchange',()=>{ if(!applyHash()){ state.comp=null; state.view='home'; renderHome(); } });
 setTimeout(()=>{ if(!applyHash() && state.view==='home'){} },0);
 function renderFooter(){
+  setTimeout(function(){ try{ vcPaint(); }catch(e){} },0);
 document.getElementById('foot').innerHTML='<div class="credit">إنشاء بواسطة SW.ENG Mohamed Mohsen</div>'+
-'<span class="flink" id="thanksLink">إهداء</span> · TEK1 KORA · '+fmt(meta.matches)+' ماتش · '+meta.comps+' بطولة · يشتغل من غير نت<br><span class="byline fby">SW.ENG Mohamed Mohsen</span>';
+'<span class="flink" id="thanksLink">إهداء</span> · TEK1 KORA · '+fmt(meta.matches)+' ماتش · '+meta.comps+' بطولة · يشتغل من غير نت · <span class="vcount">زيارات: <b id="vcCount">—</b></span><br><span class="byline fby">SW.ENG Mohamed Mohsen</span>';
 document.getElementById('thanksLink').onclick=openThanks;
 }
 function wireThanks(){
