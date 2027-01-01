@@ -628,9 +628,9 @@ input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:tex
 .lv-sc{display:flex;align-items:center;gap:8px}
 .lv-sc .tm{flex:1;text-align:center;font-size:13px;font-weight:800}
 .lv-sc .sc{font-size:30px;font-weight:800;color:var(--ink);letter-spacing:1px;min-width:96px;text-align:center}
-.lv-sc .sc.live{color:#d81f26}
+.lv-sc .sc.live{color:var(--green)}
 .lv-state{text-align:center;margin-top:8px;font-size:12px;font-weight:800}
-.lv-state.live{color:#d81f26}
+.lv-state.live{color:var(--green)}
 .lv-state.live i{font-style:normal;animation:lvpulse 1.4s infinite}
 @keyframes lvpulse{0%,100%{opacity:1}50%{opacity:.35}}
 .lv-note{font-size:11px;line-height:1.75;color:var(--mut2);text-align:center;margin-top:8px}
@@ -833,6 +833,13 @@ html[data-theme="dark"] .yk-menu .yk-tab.on{background:var(--blue)!important;col
 .fm-p{font-size:12.5px;padding:3px 0;display:flex;gap:6px;align-items:baseline}
 .fm-p i{font-style:normal;min-width:18px;color:var(--mut);font-variant-numeric:tabular-nums}
 .fm-p.sub{opacity:.85}
+
+/* ===== dark mode: live page light surfaces + live colour ===== */
+html[data-theme="dark"] .lvc-state{background:var(--card2)!important;border-color:var(--line)!important;color:var(--txt)!important}
+html[data-theme="dark"] .lvev .mn{background:var(--card2)!important;color:var(--mut)!important}
+html[data-theme="dark"] .lv-retry{background:var(--card)!important;border-color:var(--line)!important}
+html[data-theme="dark"] .lv-sc .sc.live,
+html[data-theme="dark"] .lv-state.live{color:var(--green)!important}
 </style>
 </head>
 <body>
