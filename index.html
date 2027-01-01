@@ -1466,7 +1466,7 @@ function ykMenuSections(){
     ['records','الأرقام القياسية'],['h2h','المواجهات'],['random','فاجئني'],
     ['pros','المحترفون'],['predict','مسابقة التوقعات'],['media','ألبوم الصور'],
     ['news','الأخبار'],['transfers','آخر الانتقالات'],['esports','Esports'],
-    ['reels','ريلز'],['sports','أخرى رياضات'],['winners','أرشيف الفائزين'],['install','ثبّت التطبيق']
+    ['reels','ريلز'],['sports','أخرى رياضات'],['winners','أرشيف الفائزين'],['report','بلّغ عن غلط'],['install','ثبّت التطبيق']
   ];
 }
 function ykCompsHTML(){
@@ -1493,6 +1493,79 @@ function tkApplyTheme(t,persist){
   if(b) b.textContent = t==='dark' ? 'الوضع النهاري' : 'الوضع الليلي';
 }
 function toggleTheme(){ tkApplyTheme(tkThemeNow()==='dark'?'light':'dark', true); }
+
+/* ===== report a mistake ===== */
+var TK_REPORT_GH='https://github.com/idkhamo28-arch/idkhamo28-arch.github.io/issues/new';
+function tkReportKinds(){ return ['نتيجة','هدف أو دقيقة','تشكيل','اسم لاعب','توقيت الماتش','حاجة تانية']; }
+function tkReportWhere(){
+  var parts=[];
+  parts.push('الصفحة: '+((state&&state.view)||'home'));
+  if(state&&state.comp){ var c=comps.find(function(x){return x.id===state.comp;}); if(c) parts.push('البطولة: '+cname(c)); }
+  if(state&&state.season) parts.push('الموسم: '+state.season);
+  parts.push('اللينك: https://idkhamo28-arch.github.io/');
+  return parts.join('\n');
+}
+function tkReportText(){
+  var k=document.querySelector('#rpKinds .chip.on');
+  var kind=k?k.textContent:'غلط';
+  var note=(document.getElementById('rpNote')||{}).value||'';
+  var where=(document.getElementById('rpWhere')||{}).textContent||'';
+  return 'بلاغ عن غلط في TEK1 KORA\n\nالنوع: '+kind+'\n'+where+'\n\nالتفاصيل: '+(note.trim()||'(مفيش تفاصيل مكتوبة)')+'\n';
+}
+function tkReportSync(){
+  var txt=tkReportText();
+  var a=document.getElementById('rpGh');
+  if(a) a.href=TK_REPORT_GH+'?title='+encodeURIComponent('بلاغ غلط: '+(document.querySelector('#rpKinds .chip.on')||{}).textContent)+'&body='+encodeURIComponent(txt);
+  return txt;
+}
+function tkReportOut(msg,warn){
+  var o=document.getElementById('rpOut');
+  if(!o) return;
+  o.style.display='block';
+  o.textContent=msg;
+  o.style.color=warn?'#ffd08a':'';
+}
+function openReport(ctx){
+  var box=document.getElementById('sheetin');
+  var where=(ctx&&ctx.label)?('الماتش: '+ctx.label+'\n'+tkReportWhere()):tkReportWhere();
+  var h='<div class="mhead"><div class="comp">بلّغ عن غلط</div>'
+    +'<div class="meta">'+(ctx&&ctx.label?esc(ctx.label):'من أي صفحة')+'</div></div>';
+  h+='<div class="nw-note">الموقع مفيهوش سيرفر، فالتقرير بيتجهّز هنا ومش بيتبعت لوحده. انسخه وابعته، أو افتحه على GitHub لو عندك حساب.</div>';
+  h+='<div class="panel"><div class="tn">إيه الغلط؟</div><div class="chips" id="rpKinds">'
+    + tkReportKinds().map(function(x,i){return '<button class="chip'+(i===0?' on':'')+'" data-rp="'+i+'">'+x+'</button>';}).join('')
+    +'</div></div>';
+  h+='<div class="panel" style="margin-top:10px"><div class="tn">تفاصيل (اختياري)</div>'
+    +'<textarea id="rpNote" rows="3" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:8px;font:inherit;font-size:13px;background:var(--card2);color:var(--txt)" placeholder="مثال: الماتش مكتوب 2-1 والصح 3-1"></textarea></div>';
+  h+='<div id="rpWhere" style="display:none">'+esc(where)+'</div>';
+  h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">'
+    +'<button class="chip on" id="rpCopy">انسخ التقرير</button>'
+    +'<a class="chip" id="rpGh" href="'+TK_REPORT_GH+'" target="_blank" rel="noopener noreferrer">افتحه على GitHub</a>'
+    +'</div>';
+  h+='<div class="stale" id="rpOut" style="display:none"></div>';
+  h+='<div class="nw-note" style="margin-top:10px">لو مش عارف تبعته فين، ابعت اللينك والكلام لأي حد بيدير الموقع وهو يوصّله.</div>';
+  box.innerHTML=h;
+  showSheet();
+  var kk=document.getElementById('rpKinds');
+  if(kk) kk.addEventListener('click',function(e){
+    var b=e.target.closest('[data-rp]'); if(!b) return;
+    Array.prototype.forEach.call(kk.querySelectorAll('.chip'),function(x){x.classList.remove('on');});
+    b.classList.add('on'); tkReportSync();
+  });
+  var nt=document.getElementById('rpNote'); if(nt) nt.addEventListener('input',tkReportSync);
+  var cp=document.getElementById('rpCopy');
+  if(cp) cp.onclick=function(){
+    var txt=tkReportSync();
+    var done=function(){ tkReportOut('اتنسخ. الصقه في واتساب أو ميل أو أي مكان توصّله للمطوّر.',false); };
+    var fail=function(){ tkReportOut('المتصفح منع النسخ التلقائي. التقرير مكتوب تحت — حدده وانسخه بنفسك.',true);
+      var o=document.getElementById('rpOut'); o.textContent='المتصفح منع النسخ التلقائي. ده التقرير — حدده وانسخه:\n'+txt; o.style.whiteSpace='pre-wrap'; o.style.display='block'; };
+    try{
+      if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(done,fail); }
+      else fail();
+    }catch(e){ fail(); }
+  };
+  tkReportSync();
+}
+
 function ykBuildMenu(){
   const menu=document.getElementById('ykmenu'); if(!menu) return;
   let h='<div class="yk-mtitle">الأقسام الرئيسية</div><div class="yk-mgrid">'
@@ -2032,6 +2105,7 @@ function openMatch(compId, seasonId, idx){
       </div>
     </div>
     <button class="chip" id="scriptBtn" style="margin:2px 0 12px">سكريبت تيك توك للماتش</button>
+    <button class="chip" id="repBtn" style="margin:2px 0 12px">بلّغ عن غلط في الماتش ده</button>
     <details class="block lu">
       <summary><h3>التشكيل</h3><span class="hint">دوس تفتح — الأساسيين والبدلاء</span></summary>
       <div class="twocol">
@@ -2043,6 +2117,7 @@ function openMatch(compId, seasonId, idx){
   showSheet();
   startKoTimer(m,c.id);
   const sb=document.getElementById('scriptBtn'); if(sb) sb.onclick=()=>openScript(compId,seasonId,idx);
+  const rb=document.getElementById('repBtn'); if(rb) rb.onclick=()=>openReport({label:cname(c)+' · '+(s.label||s.id)+' · '+tname(m[2])+' × '+tname(m[3])+' · '+fullDate(m[0])});
 }
 /* ---------- about ---------- */
 function openAbout(){
@@ -4079,6 +4154,7 @@ function openCard(key){
 /* ---------- Arabic / English interface toggle ---------- */
 let LANG=(()=>{ try{ return localStorage.getItem('tek1_lang')||'ar'; }catch(e){ return 'ar'; } })();
 const EN={
+ 'بلّغ عن غلط':'Report a mistake','إيه الغلط؟':'What is wrong?','تفاصيل (اختياري)':'Details (optional)','انسخ التقرير':'Copy the report','افتحه على GitHub':'Open it on GitHub',
  'الوضع الليلي':'Dark mode','الوضع النهاري':'Light mode',
  'أكتر الهدافين في بياناتنا':'Top scorers in our data',
  'محسوب من الأهداف المسجّلة في ماتشات الملف (الدوريات الكبيرة موسم ٢٠٢٥/٢٦ + كل بطولات المنتخبات اللي عندنا) — مش جدول هدافين رسمي':'Counted from the goals recorded in our own match data (big leagues 2025/26 + every national-team tournament we hold) - not an official scorers table',
@@ -4519,7 +4595,7 @@ wireThanks();
     var map={'home':function(){state.q='';var q=document.getElementById('q');if(q)q.value='';state.view='home';state.comp=null;renderHome();},
       'p-leagues':function(){openYKPage('leagues');},'p-scorers':function(){openYKPage('scorers');},'p-shortcuts':function(){openYKPage('shortcuts');},
       'about-us':function(){openAboutUs();},'privacy':function(){openPrivacy();},
-      players:openPlayers,clubs:openClubs,leagues:openLeagues,countries:openCountries,awards:openAwards,today:openToday,egypt:openEgypt,records:openRecords,h2h:openH2H,random:openRandom,pros:openPros,predict:openPredict,media:openMedia,news:function(){openNews();},transfers:function(){openTransfers();},fav:openFav,install:openInstall,winners:function(){openWinners();},esports:function(){openSoon('esports');},reels:function(){openSoon('reels');},sports:function(){openSoon('sports');}};
+      players:openPlayers,clubs:openClubs,leagues:openLeagues,countries:openCountries,awards:openAwards,today:openToday,egypt:openEgypt,records:openRecords,h2h:openH2H,random:openRandom,pros:openPros,predict:openPredict,media:openMedia,news:function(){openNews();},transfers:function(){openTransfers();},fav:openFav,install:openInstall,winners:function(){openWinners();},report:function(){openReport();},esports:function(){openSoon('esports');},reels:function(){openSoon('reels');},sports:function(){openSoon('sports');}};
     var fn=map[v]; if(fn){ fn(); window.scrollTo({top:0}); }
   }); }
 })();
