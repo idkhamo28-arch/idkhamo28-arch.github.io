@@ -1346,7 +1346,11 @@ function renderUpcoming(){
 const YK={start:null, day:null, comp:'', live:false};
 function ykISO(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function ykAdd(ds,n){ const d=new Date(ds+'T00:00:00'); d.setDate(d.getDate()+n); return ykISO(d); }
-function ykCrest(name){
+function ykCrest(n){
+  try{ if(typeof LANG!=='undefined'&&LANG==='en'){ const e=trText(n); if(e) n=e; } }catch(e){}
+  return ykCrest0(n);
+}
+function ykCrest0(name){
   const s=String(name||'').trim();
   let ch='?';
   if(s){
@@ -2374,7 +2378,7 @@ function openAbout(){
   const rows=comps.map(c=>{const st=compStats(c);
     return `<tr><td>${esc(cname(c))}</td><td class="n">${fmt(st.n)}</td><td>${Math.round(st.g*100/st.n)}%</td><td>${Math.round(st.l*100/st.n)}%</td></tr>`;}).join('');
   document.getElementById('sheetin').innerHTML=`
-    <div class="mhead"><div class="comp">عن البيانات</div><div class="meta">آخر تحديث: ${esc(meta.updated)}</div></div>
+    <div class="mhead"><div class="comp">عن البيانات</div><div class="meta">${LANG==='en'?'Last updated: ':'آخر تحديث: '}${esc(LANG==='en'?enDateAr(meta.updated):meta.updated)}</div></div>
     <div class="srcs">
       <p><b>المصادر:</b> مشروع openfootball المفتوح (الدوريات والبطولات، وملفات كاملة فيها التشكيلات لموسم 2025/26 وكأس العالم للأندية)، بيانات StatsBomb المفتوحة للتشكيلات (كأس العالم 2018 و2022، يورو 2020 و2024، كوبا أمريكا 2024، أمم أفريقيا 2023)، وويكيبيديا لنتايج كأس العالم 2026 ونتايج الموسم الجاري 2026/27 ونهائيات كأس مصر والسوبر المصري.</p>
       <p><b>اللي موجود:</b> ${fmt(meta.matches)} ماتش في ${comps.length} بطولة، منهم ${fmt(meta.scored||meta.goals)} بأهداف مسجلة بالدقيقة، و${fmt(meta.lineups)} بتشكيل كامل للفريقين.</p>
@@ -2960,21 +2964,24 @@ function openSoon(k){
 /*MENU2_END*/
 
 /*NEWS_START*/
-const NW_URL='https://www.skynewsarabia.com/rss/sport.xml';
+const NW_URL_AR='https://www.skynewsarabia.com/rss/sport.xml';
+const NW_URL_EN='https://www.espn.com/espn/rss/soccer/news';
+function nwURL(){ return (typeof LANG!=='undefined'&&LANG==='en')?NW_URL_EN:NW_URL_AR; }
+function nwSrcName(){ return (typeof LANG!=='undefined'&&LANG==='en')?'ESPN':'سكاي نيوز عربية'; }
 const NW_BAD=/\u0625\u0633\u0631\u0627\u0626\u064A\u0644|\u0625\u0633\u0631\u0627\u0626\u064A\u0644\u064A|israel|\u0628\u0646 \u063A\u0641\u064A\u0631|\u0646\u062A\u0646\u064A\u0627\u0647\u0648|\u0627\u0644\u0642\u062F\u0633 \u0627\u0644\u0645\u062D\u062A\u0644/i;
 const NW_XFER=/انتقال|انتقل|ينتقل|صفقة|صفقات|يضم|انضم|ضم لاعب|تعاقد|يتعاقد|رحيل|يرحل|إعارة|اعارة|ميركاتو|تجديد عقد|على سبيل الإعارة|بيع|شراء/;
 const NW={items:[],at:0,fail:0,err:'',loaded:false,busy:false};
 function nwTime(ts){
   if(!ts) return '';
-  try{ return new Date(ts).toLocaleTimeString('ar-EG',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; }
+  try{ return new Date(ts).toLocaleTimeString(LOC(),{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; }
 }
 function nwAgo(ts){
   if(!ts) return '';
   const m=Math.max(0,Math.round((Date.now()-ts)/60000));
-  if(m<60) return 'منذ '+m.toLocaleString('ar-EG')+' دقيقة';
+  if(m<60) return 'منذ '+m.toLocaleString(LOC())+' دقيقة';
   const h=Math.round(m/60);
-  if(h<24) return 'منذ '+h.toLocaleString('ar-EG')+' ساعة';
-  return 'منذ '+Math.round(h/24).toLocaleString('ar-EG')+' يوم';
+  if(h<24) return 'منذ '+h.toLocaleString(LOC())+' ساعة';
+  return 'منذ '+Math.round(h/24).toLocaleString(LOC())+' يوم';
 }
 function nwParse(txt){
   const doc=new DOMParser().parseFromString(txt,'text/xml');
@@ -2995,7 +3002,7 @@ function nwParse(txt){
 function nwFetch(cb){
   if(NW.busy) return;
   NW.busy=true;
-  fetch(NW_URL,{cache:'no-store'})
+  fetch(nwURL(),{cache:'no-store'})
     .then(function(r){ if(!r.ok) throw new Error('http '+r.status); return r.text(); })
     .then(function(txt){
       const items=nwParse(txt);
@@ -3033,7 +3040,7 @@ function nwPaint(kind){
   const title=isX?'آخر الانتقالات':'الأخبار';
   let h='<div class="nw-wrap">'+nwHead(title)+nwStrip()+nwFailNote();
   h+='<div class="nw-note">'+(isX
-    ? 'الانتقالات هنا مقتطعة من نفس فيد سكاي نيوز عربية بكلمات مفتاحية (انتقال، صفقة، ضم، تعاقد، رحيل، إعارة، ميركاتو). يعني القسم بيعرض أخبار الانتقالات اللي في الفيد، ومش بيكتب انتقال من عنده. كل عنوان تحتيه وقته، واللينك بيروح للمصدر.'
+    ? 'الانتقالات هنا مقتطعة من نفس فيد '+nwSrcName()+' بكلمات مفتاحية (انتقال، صفقة، ضم، تعاقد، رحيل، إعارة، ميركاتو). يعني القسم بيعرض أخبار الانتقالات اللي في الفيد، ومش بيكتب انتقال من عنده. كل عنوان تحتيه وقته، واللينك بيروح للمصدر.'
     : 'كل عنوان هنا جاي من فيد سكاي نيوز عربية زي ما هو، ومكتوب تحتيه وقته. إحنا مش بنكتب خبر ولا بنعدّل عنوان.')+'</div>';
   const never=(!NW.loaded && NW.fail>0);
   if(isX){
@@ -3066,7 +3073,7 @@ function openTransfers(){
 const VC={host:'https://abacus.jasoncameron.dev',ns:'tek1kora',key:'site',val:null,err:'',tried:false};
 function vcPaint(){
   const el=document.getElementById('vcCount'); if(!el) return;
-  try{ el.textContent=(VC.val!=null)?Number(VC.val).toLocaleString('ar-EG'):'—'; }catch(e){ el.textContent=(VC.val!=null)?String(VC.val):'—'; }
+  try{ el.textContent=(VC.val!=null)?Number(VC.val).toLocaleString(LOC()):'—'; }catch(e){ el.textContent=(VC.val!=null)?String(VC.val):'—'; }
 }
 function vcLoad(){
   if(VC.tried) return; VC.tried=true;
@@ -3433,10 +3440,10 @@ function lvCommentaryHTML(d){
   const g=d.statusGroup, gt=d.gameTime;
   if(g===1||g===2){
     let ko='';
-    if(d.startTime){ try{ ko=new Date(d.startTime).toLocaleString('ar-EG',{timeZone:'Africa/Cairo',weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit',hour12:true}); }catch(e){ ko=''; } }
+    if(d.startTime){ try{ ko=new Date(d.startTime).toLocaleString(LOC(),{timeZone:'Africa/Cairo',weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit',hour12:true}); }catch(e){ ko=''; } }
     st='الماتش لسه ما بدأش'+(ko?' — الانطلاق '+ko:'')+'.';
   } else if(g===3){
-    st='الماتش شغال دلوقتي'+(d.statusText?' — '+lvStatusAr(d.statusText):'')+(typeof gt==='number'&&gt>0?' · الدقيقة '+gt.toLocaleString('ar-EG'):'')+'.';
+    st='الماتش شغال دلوقتي'+(d.statusText?' — '+lvStatusAr(d.statusText):'')+(typeof gt==='number'&&gt>0?' · الدقيقة '+gt.toLocaleString(LOC()):'')+'.';
   } else if(g===4){
     st='الماتش خلص.';
   } else if(g===5||g===6||g===7){
@@ -3522,7 +3529,7 @@ function lvCompLabel(d){
   return c;
 }
 function lvTime(ts){
-  try{ return new Date(ts).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit',hour12:true}); }catch(e){ return ''; }
+  try{ return new Date(ts).toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit',hour12:true}); }catch(e){ return ''; }
 }
 function lvIsExcluded(d){
   if(!d) return false;
@@ -3570,7 +3577,7 @@ function lvRender(){
     state='<div class="lv-state">انتهت الماتش'+(d.stageName?' · '+esc(lvStageAr(d.stageName)):'')+'</div>';
   } else {
     let ko='';
-    if(d.startTime){ const t=new Date(d.startTime); try{ ko=t.toLocaleString('ar-EG',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit',hour12:true}); }catch(e){ ko=d.startTime; } }
+    if(d.startTime){ const t=new Date(d.startTime); try{ ko=t.toLocaleString(LOC(),{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit',hour12:true}); }catch(e){ ko=d.startTime; } }
     state='<div class="lv-state">لسه ما بدأتش'+(ko?' · '+esc(ko):'')+'</div>';
   }
   h+=state;
@@ -3724,6 +3731,7 @@ function lvMsStart(d){
   msFetch(gid,function(by){
     const box=document.getElementById('msBox'); if(!box) return;
     box.innerHTML=msBoxHTML(by,hid,aid,hn,an);
+    try{ if(typeof tr==='function') tr(box); }catch(e){}
   });
 }
 function lvFmStart(d){
@@ -3731,10 +3739,11 @@ function lvFmStart(d){
   const st=d.startTime||d.startDate||'';
   const box0=document.getElementById('fmBox');
   fmFind(hn,an,st,function(id){
-    if(!id){ if(box0) box0.innerHTML=fmLineupHTML(null,hn,an); return; }
+    if(!id){ if(box0){ box0.innerHTML=fmLineupHTML(null,hn,an); try{ if(typeof tr==='function') tr(box0); }catch(e){} } return; }
     fmLineups(id,function(x){
       const box=document.getElementById('fmBox'); if(!box) return;
       box.innerHTML=fmLineupHTML(x,hn,an);
+      try{ if(typeof tr==='function') tr(box); }catch(e){}
     });
   });
 }
@@ -4409,7 +4418,7 @@ function initVoice(){
   let rec=null, on=false;
   btn.onclick=()=>{
     if(on){ try{rec.stop();}catch(e){} return; }
-    rec=new SR(); rec.lang='ar-EG'; rec.interimResults=false; rec.maxAlternatives=1;
+    rec=new SR(); rec.lang=LOC(); rec.interimResults=false; rec.maxAlternatives=1;
     rec.onstart=()=>{ on=true; btn.classList.add('on'); };
     rec.onend=()=>{ on=false; btn.classList.remove('on'); };
     rec.onerror=()=>{ on=false; btn.classList.remove('on'); };
@@ -4687,6 +4696,14 @@ const EN={
 Object.assign(EN, {"أوروبا": "Europe", "أفريقيا": "Africa", "آسيا": "Asia", "أمريكا الشمالية": "North America", "أمريكا الجنوبية": "South America", "أوقيانوسيا": "Oceania", "مصر": "Egypt", "السعودية": "Saudi Arabia", "المغرب": "Morocco", "الجزائر": "Algeria", "تونس": "Tunisia", "ليبيا": "Libya", "السودان": "Sudan", "البرازيل": "Brazil", "الأرجنتين": "Argentina", "إنجلترا": "England", "فرنسا": "France", "إيطاليا": "Italy", "إسبانيا": "Spain", "ألمانيا": "Germany", "البرتغال": "Portugal", "هولندا": "Netherlands", "بلجيكا": "Belgium", "كرواتيا": "Croatia", "أمريكا": "United States", "المكسيك": "Mexico", "نيجيريا": "Nigeria", "الكاميرون": "Cameroon", "غانا": "Ghana", "كوت ديفوار": "Ivory Coast", "السنغال": "Senegal", "اسكتلندا": "Scotland", "ويلز": "Wales", "أيرلندا": "Ireland", "أيرلندا الشمالية": "Northern Ireland", "الدنمارك": "Denmark", "السويد": "Sweden", "النرويج": "Norway", "بولندا": "Poland", "صربيا": "Serbia", "روسيا": "Russia", "أوكرانيا": "Ukraine", "اليابان": "Japan", "كوريا الجنوبية": "South Korea", "أستراليا": "Australia", "كولومبيا": "Colombia", "تشيلي": "Chile", "بيرو": "Peru", "سويسرا": "Switzerland", "النمسا": "Austria", "التشيك": "Czechia", "تشيكوسلوفاكيا": "Czechoslovakia", "المجر": "Hungary", "رومانيا": "Romania", "بلغاريا": "Bulgaria", "اليونان": "Greece", "فلسطين": "Palestine", "تركيا": "Turkey", "أوروغواي": "Uruguay", "أوروجواي": "Uruguay", "ليبيريا": "Liberia", "جنوب أفريقيا": "South Africa", "باراغواي": "Paraguay", "فنلندا": "Finland", "سلوفاكيا": "Slovakia", "سلوفينيا": "Slovenia", "البوسنة": "Bosnia", "الجبل الأسود": "Montenegro", "صربيا والجبل الأسود": "Serbia and Montenegro", "مقدونيا الشمالية": "North Macedonia", "جورجيا": "Georgia", "إيران": "Iran", "الصين": "China", "أيسلندا": "Iceland", "ألبانيا": "Albania", "أرمينيا": "Armenia", "أذربيجان": "Azerbaijan", "كازاخستان": "Kazakhstan", "أوزبكستان": "Uzbekistan", "العراق": "Iraq", "سوريا": "Syria", "الأردن": "Jordan", "لبنان": "Lebanon", "الكويت": "Kuwait", "قطر": "Qatar", "الإمارات": "UAE", "عمان": "Oman", "البحرين": "Bahrain", "اليمن": "Yemen", "إثيوبيا": "Ethiopia", "كينيا": "Kenya", "أوغندا": "Uganda", "زامبيا": "Zambia", "زيمبابوي": "Zimbabwe", "مالي": "Mali", "غينيا": "Guinea", "غينيا الاستوائية": "Equatorial Guinea", "بوركينا فاسو": "Burkina Faso", "توجو": "Togo", "بنين": "Benin", "الغابون": "Gabon", "الكونغو": "Congo", "الكونغو الديمقراطية": "DR Congo", "أنغولا": "Angola", "موزمبيق": "Mozambique", "الرأس الأخضر": "Cape Verde", "غامبيا": "Gambia", "سيراليون": "Sierra Leone", "النيجر": "Niger", "تشاد": "Chad", "تنزانيا": "Tanzania", "نيوزيلندا": "New Zealand", "كندا": "Canada", "كوستاريكا": "Costa Rica", "هندوراس": "Honduras", "غواتيمالا": "Guatemala", "السلفادور": "El Salvador", "بنما": "Panama", "جامايكا": "Jamaica", "ترينيداد": "Trinidad", "ترينيداد وتوباجو": "Trinidad and Tobago", "الإكوادور": "Ecuador", "فنزويلا": "Venezuela", "بوليفيا": "Bolivia", "سورينام": "Suriname", "كوبا": "Cuba", "هايتي": "Haiti", "كوسوفو": "Kosovo", "قبرص": "Cyprus", "مالطا": "Malta", "لوكسمبورغ": "Luxembourg", "إستونيا": "Estonia", "لاتفيا": "Latvia", "ليتوانيا": "Lithuania", "بيلاروسيا": "Belarus", "مولدوفا": "Moldova", "جزر فارو": "Faroe Islands", "جزر القمر": "Comoros", "مدغشقر": "Madagascar", "موريتانيا": "Mauritania", "رواندا": "Rwanda", "بوروندي": "Burundi", "مالاوي": "Malawi", "ناميبيا": "Namibia", "بوتسوانا": "Botswana", "الصومال": "Somalia", "جيبوتي": "Djibouti", "إريتريا": "Eritrea", "جنوب السودان": "South Sudan", "موريشيوس": "Mauritius", "غيانا": "Guyana", "باربادوس": "Barbados", "برمودا": "Bermuda", "ليسوتو": "Lesotho", "سيشل": "Seychelles", "أندورا": "Andorra", "سان مارينو": "San Marino", "جبل طارق": "Gibraltar", "ليختنشتاين": "Liechtenstein", "موناكو": "Monaco", "كوراساو": "Curaçao", "أروبا": "Aruba", "الاتحاد السوفيتي": "Soviet Union", "رابطة الدول المستقلة": "CIS", "الجمهورية العربية المتحدة": "United Arab Republic", "الهند الشرقية الهولندية": "Dutch East Indies", "حارس مرمى": "Goalkeeper", "حارس": "Goalkeeper", "مدافع": "Defender", "ظهير": "Full-back", "وسط": "Midfielder", "جناح": "Winger", "مهاجم": "Forward", "الكل": "All", "دوريات": "Leagues", "منتخبات": "National teams", "أندية": "Clubs", "الفرق": "Teams", "اللاعبين": "Players", "الأساسيات": "Essentials", "البطولات": "Competitions", "الدول": "Countries", "أدوات": "Tools", "إهداء": "Dedication", "الترتيب": "Table", "الأهداف": "Goals", "التشكيل": "Line-ups", "النتيجة": "Score", "المواسم": "Seasons", "أفضل 11": "Best XI", "الحكاية": "Story", "تقييم المواسم": "Season ratings", "كارت اللاعب": "Player card", "المدربين": "Managers", "المنتخب": "National team", "تشكيلة الجيل": "Team of the generation", "مباشر": "Live", "اسأل الApplication": "Ask the app", "قارن لاعبين": "Compare players", "مواجهات فريقين": "Head to head", "أرقام قياسية": "Records", "في مثل هذا اليوم": "On this day", "هداف كل نادي": "Club top scorers", "الشبكة النظيفة": "Clean sheets", "مؤشر الأعظم": "Greatest index", "أقوى تشكيلات العالم": "World XIs", "فاجئني": "Surprise me", "الأهلي × الزمالك": "Al Ahly × Zamalek", "ريال × برشلونة": "Real Madrid × Barcelona", "ماتش": "match", "ماتشات": "matches", "هدف": "goal", "أهداف": "goals", "بطولة": "competition", "لاعب": "player", "فريق": "team", "موسم": "season", "نقطة": "points", "فوز": "W", "تعادل": "D", "خسارة": "L", "البطل": "Winner", "الأعلى نقاطاً": "Top of the table", "الجاي": "Upcoming", "دلوقتي": "Now", "الميلاد": "Born", "مكان الميلاد": "Birthplace", "الجنسية": "Nationality", "الطول": "Height", "المركز": "Position", "أهداف مع الأندية": "Club goals", "أهدافه عندنا": "Goals in our data", "ماتشات دولية": "International caps", "البلد": "Country", "ماتشات سجّل فيها": "Matches he scored in", "الفرق اللي سجّل فيها": "Clubs he scored for", "مفيش تشكيل": "No line-up", "مفيش أهداف مسجلة": "No scorers recorded", "مفيش ماتشات مسجلة للفريق ده": "No matches recorded for this team", "ركلات الترجيح": "Penalties", "بعد الوقت الإضافي": "After extra time", "آخر تحديث": "Last updated", "عن البيانات": "About the data", "اللاعب الأول…": "First player…", "اللاعب التاني…": "Second player…", "الفريق الأول…": "First team…", "الفريق التاني…": "Second team…", "الاسم": "Name", "أهداف عندنا": "Goals in our data", "عدد الفرق": "Teams", "أول سنة": "First year", "أكبر فوز": "Biggest win", "أسرع هدف": "Fastest goal", "أكتر ماتش أهداف": "Highest-scoring match", "عرض المزيد (": "Show more (", "دوّر على فريق أو لاعب أو بطولة…": "Search a team, player or competition…", "مثال: الأهلي ضد الزمالك": "Example: Al Ahly vs Zamalek", "دوّر على الهدف على يوتيوب": "Find the goal on YouTube", "لعيبة البلدان": "Players by country", "كل الدول": "All countries", "بلد": "country", "الدوري المصري الممتاز": "Egyptian Premier League", "الدوري الإنجليزي الممتاز": "English Premier League", "الدوري السعودي للمحترفين": "Saudi Pro League", "كأس مصر": "Egypt Cup", "السوبر المصري": "Egyptian Super Cup", "كأس العالم": "World Cup", "كأس العالم للأندية": "Club World Cup", "كأس الأمم الأفريقية": "Africa Cup of Nations", "كأس أوروبا (يورو)": "European Championship", "كأس الإنتركونتيننتال": "Intercontinental Cup", "كأس الإنتركونتيننتال (فيفا)": "FIFA Intercontinental Cup", "تصفيات كأس العالم": "World Cup qualifying", "تصفيات أمم أفريقيا": "AFCON qualifying", "تصفيات كوبا أمريكا": "Copa América qualifying", "كأس القارات": "Confederations Cup", "كوبا أمريكا": "Copa América", "كأس آسيا": "Asian Cup", "الكأس الذهبية": "Gold Cup"});
 
 Object.assign(EN, {"كل نتائج الكورة… من أول ماتش لآخر ماتش": "All football results, from the first match to the last", "دوريات مصر والسعودية وإنجلترا وإسبانيا وإيطاليا وألمانيا وفرنسا والبرتغال، وكؤوس العالم وأفريقيا وآسيا وأوروبا وأمريكا الجنوبية. النتيجة، والأهداف بدقايقها، والتشكيل، والهدافين — كل ده في مكان واحد.": "Egypt, Saudi, England, Spain, Italy, Germany, France and Portugal leagues, plus the World Cup, AFCON, Asian Cup, Euros and Copa América. Scores, goals with minutes, line-ups and scorers, all in one place.", "الدوريات": "Leagues", "الأندية": "Clubs", "اللعيبة": "Players", "الجوايز": "Awards", "الأساسيات": "Essentials", "بأهداف": "with goals", "بتشكيل": "with line-ups", "دور الـ16": "Round of 16", "دور الـ32": "Round of 32", "ربع النهائي": "Quarter-final", "نصف النهائي": "Semi-final", "النهائي": "Final", "المركز الثالث": "Third place", "الدور الثاني": "Second round", "الدور الأول": "First round", "ودّية دولية": "International friendly", "يونيو": "June", "يوليو": "July", "أغسطس": "August", "سبتمبر": "September", "أكتوبر": "October", "نوفمبر": "November", "ديسمبر": "December", "يناير": "January", "فبراير": "February", "مارس": "March", "أبريل": "April", "مايو": "May", "☆ ثبّت": "☆ Pin", "مثبّت": "Pinned", "آخر نتيجة متسجلة في الموسم ده:": "Last result recorded in this season:", "— المصدر لسه ما نزّلش اللي بعده.": "— the source has not published anything after it yet.", "الموسم ده من غير تواريخ — المصدر عنده النتايج بس. الجدول: الفريق صاحب الصف هو صاحب الأرض.": "This season has no dates — the source only has the results. In the grid the row team is the home side."});
+Object.assign(EN, {"الاتنين": "Monday", "التلات": "Tuesday", "الأربع": "Wednesday", "بيتحدّث لحظيًا": "Updating live", "آخر تحديث الآن": "Last updated just now", "خلصت": "Full time", "شغال دلوقتي": "Live now", "مش منشور": "Not announced", "لعب": "P", "ف": "W", "ت": "D", "خ": "L", "له": "GF", "عليه": "GA", "نقاط": "Pts", "الجدول محسوب من النتايج الموجودة في الملف (3 نقاط للفوز). مش جدول رسمي — لو فيه ماتش ناقص عندنا الترتيب ممكن يختلف.": "The table is computed from the results we hold (3 points for a win). Not an official table — if a match is missing from our data the order may differ.", "المصدر لسه ما نزّلش وقت الماتش": "The source has not published the kickoff time yet", "دوّر على نادي…": "Search a club…", "تشكيل": "Line-up", "لعبين أو تلاتة جنب بعض": "Two or three players side by side", "لاعب ١": "Player 1", "لاعب ٢": "Player 2", "اختياري": "Optional", "اختار لاعبين على الأقل. الأرقام كلها من الملف: المسيرة من جدول إحصائيات المسيرة، والأهداف اللي في ماتشاتنا من نتايج الملف نفسه.": "Pick at least two players. Every number comes from the file: career figures from the career-statistics table, and goals in our matches from the file's own results.", "أرشيف الفائزين": "Winners archive", "الفايز اللي مكتوب جنبه «النهائي» جاي من نتيجة النهائي في بياناتنا. اللي مكتوب جنبه «الترتيب» محسوب من ترتيبنا للنظام من نتائج الموسم، لأن المصدر مش بيسمّي فايز للبطولة دي. اللي مفيش عنده فايز بنكتب إنه مش محدد بدل ما نخمّن.": "The winner marked «Final» comes from the final's result in our data. The one marked «Table» is computed from our ordering of the season's results, because the source does not name a winner for that competition. Where there is no winner we say it is undetermined instead of guessing.", "الموسم": "Season", "الفايز": "Winner", "إزاي": "How", "آخر الانتقالات": "Transfers", "من الفيد": "From the feed", "المصدر: سكاي نيوز عربية — قسم الرياضة (فيد RSS). آخر تحديث من المصدر:": "Source: Sky News Arabia — sport section (RSS feed). Last updated from the source:", "الانتقالات هنا مقتطعة من نفس فيد '+nwSrcName()+' بكلمات مفتاحية (انتقال، صفقة، ضم، تعاقد، رحيل، إعارة، ميركاتو). يعني القسم بيعرض أخبار الانتقالات اللي في الفيد، ومش بيكتب انتقال من عنده. كل عنوان تحتيه وقته، واللينك راجع للمصدر.": "Transfers here are cut from the same Sky News Arabia feed using keywords (transfer, deal, signing, contract, departure, loan, mercado). So the section shows the transfer stories that are in the feed; it does not write a transfer itself. Each headline shows its time underneath, and the link goes back to the source.", "سكاي نيوز عربية": "Sky News Arabia", "تحديث الفيد": "Refresh feed", "من نحن": "About us", "TEK1 KORA الApplication واحد بيشتغل من غير نت: نتايج الكورة، والأهداف بدقايقها، والتشكيلات، وجداول الترتيب محسوبة من النتايج اللي عندنا.": "TEK1 KORA is an Application that works offline: football results, goals with their minutes, line-ups, and league tables computed from the results we hold.", "دلوقتي الملف فيه": "Right now the file holds", "ماتش في": "matches across", "بطولة، منهم": "competitions, of which", "ماتش بأهداف مسجلة بالدقيقة، و": "matches with goals recorded to the minute, and", "هدف باسم صاحبه، والتشكيلات الكاملة للفريقين في": "goals with a named scorer, and full line-ups for both teams in", "ماتش.": "matches.", "البيانات متجمعة من مصادر مفتوحة: مشروع openfootball، وبيانات StatsBomb المفتوحة للتشكيلات، وويكيبيديا للنتايج. النتايج المباشرة بتيجي وقت الفتح من مواقع عامة (365scores وworldcup26.ir). إحنا مش بنبيع بيانات ولا بنحط إعلانات، ومفيش حسابات ولا تسجيل.": "The data is collected from open sources: the openfootball project, StatsBomb's open line-up data, and Wikipedia for results. Live results are fetched when you open the app from public sites (365scores and worldcup26.ir). We do not sell data or run ads, and there are no accounts and no sign-up.", "اللي ناقص بنقوله بصراحة في صفحة «عن البيانات»: مش كل ماتش عنده أهداف أو تشكيل، والدوريات القديمة عندنا بنتايجها من غير هدافين.": "What is missing is stated plainly on the «About the data» page: not every match has goals or line-ups, and older leagues are here with their results but no scorers.", "الApplication ده اتعمل بإشراف": "This Application was built under the direction of", "سياسة الخصوصية": "Privacy policy", "مفيش حسابات ومفيش تسجيل.": "No accounts and no sign-up.", "الApplication بيتفتح على جهازك، ومفيش سيرفر بتاعنا بيستقبل أي حاجة عنك.": "The Application opens on your device, and no server of ours receives anything about you.", "اللي بيتخزن على جهازك بس:": "What is stored on your device only:", "اللغة، والمفضلة، وإعدادات العرض، ومفتاح المباشر لو حطيته، وكاش صغير لنتايج المباشر عشان الصفحة تفتح أسرع. كله في تخزين المتصفح المحلي، ومفيش حاجة منه بتتبعت لأي حد، وتقدر تمسحه من الإعدادات أو بمسح بيانات المتصفح.": "The language, favourites, display settings, the live key if you set one, and a small cache of live results so the page opens faster. All of it is in local browser storage, none of it is sent to anyone, and you can clear it from settings or by clearing browser data.", "طلبات الشبكة:": "Network requests:", "عشان نتايج المباشر تشتغل، الصفحة بتطلب بيانات من مواقع عامة (365scores وworldcup26.ir، وfootball-data.org لو انت حاطط مفتاح). السيرفرات دي بتشوف طلب الشبكة العادي زي أي موقع تفتحه، وإحنا مش بنبعت مع الطلب أي بيانات عنك.": "So that live results work, the page requests data from public sites (365scores and worldcup26.ir, and football-data.org if you set a key). Those servers see an ordinary network request like any site you open, and we send no data about you with the request.", "مفيش تتبع ولا إعلانات:": "No tracking and no ads:", "مفيش أدوات تحليل ولا إعلانات ولا سكريبتات من طرف تالت جوه الملف.": "There are no analytics tools, no ads, and no third-party scripts inside the file.", "لو حابب تمنع طلبات الشبكة خالص، اقفل النت والApplication هيشتغل بالبيانات المحفوظة جواه.": "If you want to block network requests entirely, turn off the internet and the Application will run on the data saved inside it."});
+Object.assign(EN, {"الاستحواذ": "Possession", "التمريرات المكتملة": "Passes completed", "إجمالي التمريرات": "Total passes", "الأخطاء": "Fouls", "الركنيات": "Corners", "التسديدات": "Shots", "على المرمى": "On target", "بره المرمى": "Off target", "تسديدات مصدودة": "Blocked shots", "من جوه المنطقة": "Inside the box", "من بره المنطقة": "Outside the box", "تسلل": "Offsides", "تصديات الحارس": "Goalkeeper saves", "إنذار": "Yellow cards", "طرد": "Red cards", "تبديلات": "Substitutions", "الخطة:": "Formation:", "الأساسي": "Starting XI", "البدلاء": "Substitutes", "الأرقام من 365scores زي ما هي، ومفيش صفر بدل خانة ناقصة. ": "All figures come from 365scores as they are, with no zero in place of a missing field. ", "المصدر لسه ما بعتش: ": "The source has not sent yet: ", "وكل الخانات اللي فوق جاية من المصدر.": "and every row above comes from the source.", "مش قادرين نجيب إحصائيات الماتش من المصدر دلوقتي. مش بنحط أرقام من عندنا.": "We cannot reach the match statistics at the source right now. We do not put numbers of our own.", "المصدر لسه ما بعتش إحصائيات للماتش ده. الأرقام بتظهر أول ما تيجي، ومش بنحط صفر مكانها.": "The source has not sent statistics for this match yet. The numbers appear as soon as they arrive, and we never put a zero in their place.", "المصدر مش بيدّي تشكيل للماتش ده. مش بنخترع أسماء ولا ترتيب.": "The source gives no line-up for this match. We do not invent names or an order.", "التشكيل من FotMob. لو المصدر مش باعت تشكيل، الخانة بتقول كده بدل ما تتخترع.": "Line-ups from FotMob. If the source sends no line-up, the section says so instead of inventing one.", "بنجيب إحصائيات الماتش من المصدر…": "Fetching match statistics from the source…", "بنجيب التشكيل من المصدر…": "Fetching the line-up from the source…"});
+Object.assign(EN, {"الأقسام الرئيسية": "Main sections", "المباريات": "Matches", "مفضلتي": "Favourites", "اختصارات": "Shortcuts", "البلدان": "Countries", "النهاردة في التاريخ": "On this day", "الأرقام القياسية": "Records", "المحترفون": "Professionals", "مسابقة التوقعات": "Predictions", "ألبوم الصور": "Photo album", "الأخبار": "News", "ريلز": "Reels", "أخرى رياضات": "Other sports", "ثبّت الApplication": "Install the Application", "دوريات وبطولات": "Leagues and competitions", "محلية": "Domestic", "عربية": "Arab", "قارية": "Continental", "أوروبية": "European", "عن الApplication": "About the Application", "الإعدادات": "Settings", "زيارات:": "Visits:", "دوّر بالصوت": "Search by voice", "يشتغل من غير نت": "works offline", "مركز الماتش": "Match centre", "لايف": "Live", "انتهت الماتش": "Full time", "دور الـ١٦": "Round of 16", "دور الـ٣٢": "Round of 32", "دور الـ٦٤": "Round of 64", "ربع النهائي": "Quarter-finals", "نصف النهائي": "Semi-finals", "النهائي": "Final", "دور المجموعات": "Group stage", "التصفيات": "Qualifying", "وقت إضافي": "Extra time", "بين الشوطين": "Half time", "الشوط الأول": "First half", "الشوط التاني": "Second half", "ركلات الترجيح": "Penalties"});
+Object.assign(EN, {"التعليق النصي": "Text commentary", "الماتش خلص.": "The match has ended.", "آخر تحديث من المصدر:": "Last update from the source:", "— المصدر 365scores": "— source 365scores", "دخل": "on", "مكان": "for", "تبديل في": "Substitution at", "هدف لـ": "Goal —", "إنذار لـ": "Yellow card —", "هدف من ركلة جزاء لـ": "Goal from a penalty —"});
+Object.assign(EN, {"الأحداث": "Events", "تبديل": "Substitution", "هدف من ركلة جزاء": "Goal from a penalty", "إحصائيات الماتش": "Match statistics", "التعليق النصي هنا مبني على أحداث المصدر بس: كل سطر وراه حدث حقيقي بدقيقته. مفيش جملة مكتوبة من عندنا.": "The commentary here is built only from the source's events: every line sits on a real event with its minute. No sentence is written by us.", "الأرقام من 365scores زي ما هي، ومفيش صفر بدل خانة ناقصة. المصدر لسه ما بعتش: التمريرات المكتملة، إجمالي التمريرات، الأخطاء، بره المرمى، تسديدات مصدودة، من جوه المنطقة، من بره المنطقة، تصديات الحارس.": "Figures come from 365scores as they are, with no zero in place of a missing field. The source has not sent yet: passes completed, total passes, fouls, off target, blocked shots, inside the box, outside the box, goalkeeper saves.", "الإنذارات والطرد والتبديلات محسوبة من أحداث المصدر. المصدر ما بعتش قائمة فرص للماتش ده، فمفيش أرقام تسديد هنا. الاستحواذ والركنيات والأخطاء مش موجودين عند المصدر — مش بنكتبهم.": "Yellow cards, red cards and substitutions are counted from the source's events. The source sent no chances list for this match, so there are no shot numbers here. Possession, corners and fouls are not at the source — we do not write them.", "تعليق المصدر دقيقة بدقيقة": "Source commentary, minute by minute", "مفيش تعليق من المصدر للماتش ده لحد دلوقتي.": "No commentary from the source for this match yet.", "كل حدث هنا جاي من المصدر زي ما هو. اللي مش موجود عند المصدر مش بنكتبه. التعليق النصي فوق بالعربي من الأحداث، وتعليق المصدر تحت بالإنجليزي زي ما هو — مش بنترجمه عشان ما نغيّرش كلامه.": "Every event here comes from the source as it is. What the source does not have, we do not write. The commentary above is in Arabic built from the events, and the source commentary below stays in its own English — we do not translate it, so we do not change its words.", "المصادر:": "Sources:", "اللي موجود:": "What is here:", "اللي ناقص (بصراحة):": "What is missing (plainly):", "74,455 ماتش في 25 بطولة، منهم 5,937 بأهداف مسجلة بالدقيقة، و2,195 بتشكيل كامل للفريقين.": "74,455 matches across 25 competitions, of which 5,937 have goals recorded to the minute and 2,195 have a full line-up for both teams."});
+Object.assign(EN, {"يناير": "January", "فبراير": "February", "مارس": "March", "أبريل": "April", "مايو": "May", "يونيو": "June", "يوليو": "July", "أغسطس": "August", "سبتمبر": "September", "أكتوبر": "October", "نوفمبر": "November", "ديسمبر": "December", "التغطية بالبطولة": "Coverage by competition", "البطولة": "Competition", "مشروع openfootball المفتوح (الدوريات والبطولات، وملفات كاملة فيها التشكيلات لموسم 2025/26 وكأس العالم للأندية)، بيانات StatsBomb المفتوحة للتشكيلات (كأس العالم 2018 و2022، يورو 2020 و2024، كوبا أمريكا 2024، أمم أفريقيا 2023)، وويكيبيديا لنتايج كأس العالم 2026 ونتايج الموسم الجاري 2026/27 ونهائيات كأس مصر والسوبر المصري.": "The open openfootball project (leagues and competitions, with complete line-up files for the 2025/26 season and the Club World Cup), StatsBomb's open line-up data (FIFA World Cup 2018 and 2022, Euro 2020 and 2024, Copa América 2024, AFCON 2023), and Wikipedia for the FIFA World Cup 2026 results, the current 2026/27 season results and the Egypt Cup and Egyptian Super Cup finals.", "الأهداف والتشكيلات مش متوفرة لكل ماتش في أي مصدر مجاني. التشكيلات موجودة لموسم 2025/26 من الدوريات الخمسة الكبيرة، ولبطولات FIFA World Cup 2018 و2022 ويورو 2020 و2024 وكوبا أمريكا 2024 وأمم أفريقيا 2023 وكأس العالم للأندية. نتايج الدوريات القديمة من غير أهداف، وموسم 2026/27 فيه النتايج بس من غير أهداف ولا تشكيلات. الدوري المصري 2025/26 و2026/27 موجودين بنتايجهم لكن من غير تواريخ (المصدر عنده جدول نتايج بس، والتواريخ بتظهر «غير معروفة»)، والسعودي عند 2024/25.": "Goals and line-ups are not available for every match in any free source. Line-ups exist for the 2025/26 season of the big five leagues, and for the FIFA World Cup 2018 and 2022, Euro 2020 and 2024, Copa América 2024, AFCON 2023 and the Club World Cup. Older league results come without goals, and the 2026/27 season has results only, with no goals and no line-ups. The Egyptian Premier League 2025/26 and 2026/27 are here with their results but without dates (the source has a results grid only, and dates show as «unknown»), and the Saudi league only from 2024/25."});
+Object.assign(EN, {"ثانية": "seconds", "دقيقة": "minute", "دقائق": "minutes", "ساعة": "hour", "ساعات": "hours", "يوم": "day", "أيام": "days", "أسبوع": "week", "أسابيع": "weeks"});
+Object.assign(EN, {"الأهداف والتشكيلات مش متوفرة لكل ماتش في أي مصدر مجاني. التشكيلات موجودة لموسم 2025/26 من الدوريات الخمسة الكبيرة، ولبطولات كأس العالم 2018 و2022 ويورو 2020 و2024 وكوبا أمريكا 2024 وأمم أفريقيا 2023 وكأس العالم للأندية. نتايج الدوريات القديمة من غير أهداف، وموسم 2026/27 فيه النتايج بس من غير أهداف ولا تشكيلات. الدوري المصري 2025/26 و2026/27 موجودين بنتايجهم لكن من غير تواريخ (المصدر عنده جدول نتايج بس، والتواريخ بتظهر «غير معروفة»)، والسعودي عند 2024/25.": "Goals and line-ups are not available for every match in any free source. Line-ups exist for the 2025/26 season of the big five leagues, and for the World Cup 2018 and 2022, Euro 2020 and 2024, Copa América 2024, AFCON 2023 and the Club World Cup. Older league results come without goals, and the 2026/27 season has results only, with no goals and no line-ups. The Egyptian Premier League 2025/26 and 2026/27 are here with their results but without dates (the source has a results grid only, and dates show as «unknown»), and the Saudi league only from 2024/25."});
 const __reRules=[
  [/^([\d,]+) هدف مسجّل باسم هدافه$/, (m)=>m[1]+' goals with a named scorer'],
  [/^المزيد ‹$/, ()=>'‹ More'],
@@ -4762,6 +4779,52 @@ const __reRules=[
  [/^([\d,]+) نهائي · (.+)$/, (m)=>m[1]+' finals · '+m[2]],
  [/^(\d+) نسخة · (.+)$/, (m)=>m[1]+' editions · '+m[2]],
 ];
+const __enRules=[
+ [/^Round (\d+) · اضغط للمركز المباشر$/, (m)=>'Round '+m[1]+' · tap for the live centre'],
+ [/^([\d,]+) ماتش · (\d+) بطولة · اتأسس (\d{4})$/, (m)=>m[1]+' matches · '+m[2]+' competitions · founded '+m[3]],
+ [/^(\d+) موسم · (.+)$/, (m)=>m[1]+' seasons · '+m[2]],
+ [/^(\d+) موسم عنده فايز \((\d+) من النهائي، (\d+) من الترتيب\) و(\d+) مش محدد\.$/, (m)=>m[1]+' seasons with a winner ('+m[2]+' from the final, '+m[3]+' from the table) and '+m[4]+' undetermined.'],
+ [/^· منذ (.+)$/, (m)=>'· '+m[1]+' ago'],
+ [/^منذ (.+)$/, (m)=>m[1]+' ago']
+];
+__reRules.unshift([/^([\d٠-٩]+) ماتش · ([\d٠-٩]+) بطولة · اتأسس ([\d٠-٩]{4})$/, function(m){ return m[1]+' matches · '+m[2]+' competitions · founded '+m[3]; }]);
+for(const rr of __enRules){ __reRules.push(rr); }
+function __lat(x){ return String(x).replace(/[٠-٩]/g,function(d){ return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); }); }
+__reRules.push([/^آخر تحديث: ([٠-٩\d]{1,2})\s+(يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر)\s+([٠-٩\d]{4})$/, function(m){ const mm={'يناير':'January','فبراير':'February','مارس':'March','أبريل':'April','مايو':'May','يونيو':'June','يوليو':'July','أغسطس':'August','سبتمبر':'September','أكتوبر':'October','نوفمبر':'November','ديسمبر':'December'}; return 'Last updated: '+__lat(m[1])+' '+mm[m[2]]+' '+__lat(m[3]); }]);
+__reRules.push([/^([٠-٩\d][٠-٩\d,\u00A0]*)\s*ماتش$/, function(m){ return __lat(m[1])+' matches'; }]);
+__reRules.push([/^([٠-٩\d][٠-٩\d,\u00A0]*)\s*بطولة$/, function(m){ return __lat(m[1])+' competitions'; }]);
+__reRules.push([/^اتأسس\s*([٠-٩\d]{4})$/, function(m){ return 'founded '+__lat(m[1]); }]);
+
+__reRules.push([/^([\d٠-٩][\d٠-٩,\u00A0]*)[\s\u00A0\u200E\u200F]*ماتش$/, function(m){ return m[1]+' matches'; }]);
+__reRules.push([/^([\d٠-٩][\d٠-٩,\u00A0]*)[\s\u00A0\u200E\u200F]*بطولة$/, function(m){ return m[1]+' competitions'; }]);
+__reRules.push([/^اتأسس[\s\u00A0]*([\d٠-٩]{4})$/, function(m){ return 'founded '+m[1]; }]);
+
+__reRules.push([/^آخر تحديث قبل ([\d٠-٩]+) (ثانية|دقيقة|دقائق|ساعة|ساعات|يوم|أيام|أسبوع|أسابيع)$/, function(m){ const u={'ثانية':'seconds','دقيقة':'minute','دقائق':'minutes','ساعة':'hour','ساعات':'hours','يوم':'day','أيام':'days','أسبوع':'week','أسابيع':'weeks'}; return 'Last updated '+m[1]+' '+u[m[2]]+' ago'; }]);
+__reRules.push([/^آخر تحديث: (\d{1,2}) (يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر) (\d{4})$/, function(m){ const mm={'يناير':'January','فبراير':'February','مارس':'March','أبريل':'April','مايو':'May','يونيو':'June','يوليو':'July','أغسطس':'August','سبتمبر':'September','أكتوبر':'October','نوفمبر':'November','ديسمبر':'December'}; return 'Last updated: '+m[1]+' '+mm[m[2]]+' '+m[3]; }]);
+__reRules.push([/^([\d٠-٩][\d٠-٩,\u00A0]*) ماتش$/, function(m){ return m[1]+' matches'; }]);
+__reRules.push([/^([\d٠-٩][\d٠-٩,\u00A0]*) بطولة$/, function(m){ return m[1]+' competitions'; }]);
+
+__reRules.push([/^([^\s]+) ماتش$/, function(m){ return m[1]+' matches'; }]);
+__reRules.push([/^([^\s]+) بطولة$/, function(m){ return m[1]+' competitions'; }]);
+__reRules.push([/^آخر تحديث قبل (.+)$/, function(m){ return 'Last updated '+m[1]+' ago'; }]);
+__reRules.push([/^(\d{1,2}) (يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر) (\d{4})$/, function(m){ const mm={'يناير':'January','فبراير':'February','مارس':'March','أبريل':'April','مايو':'May','يونيو':'June','يوليو':'July','أغسطس':'August','سبتمبر':'September','أكتوبر':'October','نوفمبر':'November','ديسمبر':'December'}; return m[1]+' '+mm[m[2]]+' '+m[3]; }]);
+
+__reRules.push([/^خرج: (.+)$/, function(m){ return 'Off: '+m[1]; }]);
+__reRules.push([/^دخل: (.+)$/, function(m){ return 'On: '+m[1]; }]);
+__reRules.push([/^آخر تحديث: (.+)$/, function(m){ var e=null; try{ e=trText(m[1]); }catch(x){} return 'Last updated: '+(e==null?m[1]:e); }]);
+__reRules.push([/^([\d٠-٩,]+) ماتش$/, function(m){ return m[1]+' matches'; }]);
+__reRules.push([/^([\d٠-٩,]+) بطولة$/, function(m){ return m[1]+' competitions'; }]);
+__reRules.push([/^اتأسس ([\d٠-٩]{4})$/, function(m){ return 'founded '+m[1]; }]);
+
+__reRules.push([/^⚽ هدف لـ(.+)$/, function(m){ return '⚽ Goal — '+m[1]; }]);
+__reRules.push([/^⚽ هدف من ركلة جزاء لـ(.+)$/, function(m){ return '⚽ Goal from a penalty — '+m[1]; }]);
+__reRules.push([/^🟨 إنذار لـ(.+)$/, function(m){ return '🟨 Yellow card — '+m[1]; }]);
+__reRules.push([/^🟥 طرد لـ(.+)$/, function(m){ return '🟥 Red card — '+m[1]; }]);
+__reRules.push([/^🔁 تبديل في (.+?) — دخل (.+?) مكان (.+)$/, function(m){ return '🔁 Substitution, '+m[1]+' — '+m[2]+' on for '+m[3]; }]);
+__reRules.push([/^آخر تحديث من المصدر: (.+) — المصدر 365scores$/, function(m){ return 'Last update from the source: '+m[1]+' — source 365scores'; }]);
+
+__reRules.push([/^اتأسس (\d{4})$/, function(m){ return 'founded '+m[1]; }]);
+
 
 Object.assign(EN, {"دوريات مصر والسعودية وإنجلترا وإسبانيا وإيطاليا وألمانيا وفرنسا والبرتغال، وكؤوس العالم وأفريقيا وآسيا وأوروبا وأمريكا الجنوبية. النتيجة، والأهداف بدقايقها، والتشكيل — وكل فريق ليه صفحة فيها كل ماتشاته في كل البطولات.": "Egypt, Saudi, England, Spain, Italy, Germany, France and Portugal leagues, plus the World Cup, AFCON, Asian Cup, Euros and Copa América. Scores, goals with minutes, line-ups, and a page for every team with all its matches across every competition.", "كأس العالم 2030 — العدّاد تقريبي على يونيو 2030 (المواعيد الرسمية لسه ما اتعلمتش)": "World Cup 2030 — the countdown is approximate to June 2030 (official dates not announced yet)", "إهداء · الصفحة دي ليك يا م محمد محسن": "Dedication · this page is for you, Eng. Mohamed Mohsen", "إنشاء بواسطة SW.ENG Mohamed Mohsen": "Created by SW.ENG Mohamed Mohsen", "الصفحة دي ليك يا م محمد محسن.": "This page is for you, Eng. Mohamed.", "الApplication ده اتبنى بإشرافك إنت. إنت اللي اخترت شكله، وإنت اللي حددت بياناته، وكل صفحة فيه اتعملت عشان تفتحها إنت الأول. من أول ماتش في 1872 لحد آخر ماتش في الApplication، كل رقم هنا راجع لاختيار من اختياراتك.": "This app was built under your direction. You chose how it looks, you decided what goes into it, and every page in it was made for you to open first. From the first match in 1872 to the last match in the file, every number here goes back to a choice you made.", "شكراً يا م محمد محسن.": "Thank you, Eng. Mohamed Mohsen.", "أشهر اللعيبة": "Best known players", "الترتيب بعدد الأهداف المسجلة في بياناتنا (بطولات ومنتخبات وموسم 2025/26). مش ترتيب تاريخي كامل — المصدر عنده اللي في ملفاتنا بس.": "Ranked by goals scored in our data (competitions, national teams and the 2025/26 season). Not a full historical ranking — the source only has what is in our files.", "مسيرته مع الأندية (من ويكيبيديا)": "Club career (from Wikipedia)", "السنين": "Years", "النادي": "Club", "الهدافين": "Scorers", "🔊 اسمع الاسم": "🔊 Say the name", "صفحة ويكيبيديا ↗": "Wikipedia page ↗", "هدف مع الأندية": "Club goals", "ماتش مع الأندية": "Club appearances", "مجموع صفوف مسيرته مع الأندية في ويكيبيديا (الدوري + الكؤوس حسب ما الصفحة بتجمعها). والأرقام الدولية من صندوق معلومات الصفحة.": "The sum of his club career rows on Wikipedia (league and cups as that page groups them). International numbers come from the page infobox."});
 Object.assign(EN, {"مشاركات الدوري": "League appearances", "أهداف الدوري": "League goals", "أهداف لكل ماتش في الدوري": "Goals per league match", "أرقام «المسيرة» من جدول إحصائيات المسيرة في صفحة اللاعب على ويكيبيديا (كل المسابقات)، وأرقام «الدوري» من صندوق المعلومات في نفس الصفحة (الدوري المحلي بس، من غير الكؤوس). واللي مالوش جدول إحصائيات بياخد صف الدوري، وأهداف «في ماتشاتنا» محسوبة من النتايج الموجودة في الملف بس.": "Career figures come from the career-statistics table on the player's Wikipedia page (all competitions); league figures come from the infobox on the same page (domestic league only, cups excluded). Players without a statistics table get the league rows, and goals in our matches are computed from the results in this file only."});
@@ -4774,6 +4837,8 @@ let TEAM_EN={}, COMP_EN={};
 function buildNameMaps(){ TEAM_EN={}; COMP_EN={}; try{ for(const t of teams){ if(t[1]&&t[0]) TEAM_EN[t[1]]=t[0]; } }catch(e){} try{ for(const c of comps){ if(c.ar&&c.en) COMP_EN[c.ar]=c.en; } }catch(e){} }
 Object.assign(EN, {"مفيش صفحة ويكيبيديا مربوطة باللاعب ده في الملف — الأرقام اللي تحت من ماتشاتنا بس.": "No Wikipedia page is linked for this player in the file — the numbers below come from our matches only."});
 Object.assign(EN, {"ماتش":"matches","بطولة":"competitions","لاعب":"players","فريق":"teams","موسم":"seasons","هدف":"goals"});
+function enDateAr(s){ const mm={'يناير':'January','فبراير':'February','مارس':'March','أبريل':'April','مايو':'May','يونيو':'June','يوليو':'July','أغسطس':'August','سبتمبر':'September','أكتوبر':'October','نوفمبر':'November','ديسمبر':'December'}; return String(s||'').replace(/يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر/g,function(m){ return mm[m]; }); }
+function LOC(){ return (typeof LANG!=='undefined'&&LANG==='en')?'en-GB':LOC(); }
 function trText(s){
   const t0=s.trim(); if(!t0) return null;
   let mm=t0.match(/^(المجموعة|مجموعة الأبطال|مجموعة الهبوط) ([A-Z]?) ?· ?الجولة (\d+)$/);
@@ -4785,9 +4850,31 @@ function trText(s){
   if(TEAM_EN[t]) return TEAM_EN[t];
   if(COMP_EN[t]) return COMP_EN[t];
   for(const rr of __reRules){ const m=t.match(rr[0]); if(m) return rr[1](m); }
+  const lead=(t.match(/^[·\s]+/)||[''])[0], tail=(t.match(/[·\s]+$/)||[''])[0];
+  if(lead||tail){
+    const core=t.slice(lead.length, t.length-tail.length).trim();
+    if(core && core!==t){
+      const e2=trText(core);
+      if(e2!=null) return lead+e2+tail;
+    }
+  }
+  if(t.indexOf(' · ')>=0){
+    const parts=t.split(' · ');
+    let any=false;
+    const outs=parts.map(function(x){ const e=trText(x); if(e==null) return x; any=true; return e; });
+    if(any) return outs.join(' · ');
+  }
   let out=t, changed=false;
-  for(const k in COMP_EN){ if(out.indexOf(k)>=0){ out=out.split(k).join(COMP_EN[k]); changed=true; } }
-  for(const k in TEAM_EN){ if(out.indexOf(k)>=0){ out=out.split(k).join(TEAM_EN[k]); changed=true; } }
+  if(t.length>80) return null;
+  const ARB='\u0621-\u064A';
+  const repl=function(dict){
+    for(const k in dict){
+      if(out.indexOf(k)<0) continue;
+      const rx=new RegExp('(^|[^'+ARB+'])'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'([^'+ARB+']|$)','g');
+      if(rx.test(out)){ out=out.replace(rx,function(mm,a,b){ return a+dict[k]+b; }); changed=true; }
+    }
+  };
+  repl(COMP_EN); repl(TEAM_EN);
   if(changed) return out;
   let m=t.match(/^الجولة (\d+)$/); if(m) return 'Round '+m[1];
   m=t.match(/^المجموعة ([A-Z])$/); if(m) return 'Group '+m[1];
@@ -4830,6 +4917,7 @@ function applyLang(){
 function toggleLang(){
   LANG = LANG==='en'?'ar':'en';
   try{ localStorage.setItem('tek1_lang',LANG); }catch(e){}
+  try{ if(typeof NW!=='undefined'){ NW.loaded=false; NW.items=[]; NW.at=0; NW.err=''; } }catch(e){}
   applyLang();
   const v=state.view;
   if(v==='comp') renderComp();
@@ -4852,11 +4940,11 @@ function fdCacheGet(k){
 function fdCacheSet(k,v){ try{ localStorage.setItem('tek1_fd_'+k,JSON.stringify({t:Date.now(),v:v})); }catch(e){} }
 function fdStamp(ms){
   const d=new Date(ms);
-  return d.toLocaleString('ar-EG',{timeZone:'Africa/Cairo',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  return d.toLocaleString(LOC(),{timeZone:'Africa/Cairo',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
 }
 function fdKick(iso){
   if(!iso) return '';
-  return new Date(iso).toLocaleString('ar-EG',{timeZone:'Africa/Cairo',weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  return new Date(iso).toLocaleString(LOC(),{timeZone:'Africa/Cairo',weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 }
 function openLive(){
   state.prev={view:state.view,comp:state.comp,season:state.season}; state.view='live';
@@ -5076,6 +5164,12 @@ function wireThanks(){
   }, true);
 }
 wireThanks();
+
+(function(){
+  if(!window.MutationObserver) return;
+  var mo=new MutationObserver(function(){ try{ if(typeof LANG!=='undefined'&&LANG==='en') trSoon(); }catch(e){} });
+  window.addEventListener('load',function(){ setTimeout(function(){ try{ mo.observe(document.body,{childList:true,subtree:true,characterData:true}); }catch(e){} },1200); });
+})();
 </script>
 
 <script>
